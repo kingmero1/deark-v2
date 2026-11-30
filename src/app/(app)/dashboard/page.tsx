@@ -6,11 +6,11 @@ import { KIND_COLOR, StatusPill } from "@/components/status";
 export const metadata = { title: "Dashboard" };
 
 const CREATE = [
-  { kind: "proposal", title: "Proposal", body: "Win a client with scope, timeline and price.", bg: "bg-brand-soft" },
-  { kind: "quote", title: "Quote or invoice", body: "Line items, tax and terms, from your price list.", bg: "bg-money-soft" },
-  { kind: "projection", title: "Financial projections", body: "3-year P&L, cash flow and break-even.", bg: "bg-fin-soft" },
-  { kind: "business_plan", title: "Business plan or deck", body: "For banks, grants and investors.", bg: "bg-plan-soft" },
-  { kind: "tender", title: "Bid or tender", body: "Technical and commercial envelopes.", bg: "bg-bid-soft" },
+  { kind: "proposal", title: "Proposal", body: "Win a client with scope, timeline and price.", bg: "bg-brand-soft", fg: "text-brand", icon: "M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9zM14 3v6h6M8 13h8M8 17h5" },
+  { kind: "quote", title: "Quote or invoice", body: "Line items, tax and terms, from your price list.", bg: "bg-money-soft", fg: "text-money-ink", icon: "M4 3h16v18l-3-2-3 2-3-2-3 2-3-2-1 .7zM8 8h8M8 12h8M8 16h4" },
+  { kind: "projection", title: "Financial projections", body: "3-year P&L, cash flow and break-even.", bg: "bg-fin-soft", fg: "text-fin", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
+  { kind: "business_plan", title: "Business plan or deck", body: "For banks, grants and investors.", bg: "bg-plan-soft", fg: "text-plan", icon: "M3 4h18v12H3zM12 16v4M8 20h8" },
+  { kind: "tender", title: "Bid or tender", body: "Technical and commercial envelopes.", bg: "bg-bid-soft", fg: "text-bid", icon: "M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6" },
 ];
 
 export default async function Dashboard() {
@@ -29,17 +29,26 @@ export default async function Dashboard() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-7">
-      <header>
-        <p className="text-sm text-muted md:text-[15px]">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
-        <h1 className="page-title">{greet}{name ? `, ${name}` : ""}</h1>
+      <header className="relative overflow-hidden rounded-3xl bg-brand-ink px-6 py-7 text-white md:px-9 md:py-9">
+        <div aria-hidden="true" className="absolute inset-0 bg-[url('/brand/hero-bg.svg')] bg-cover bg-right opacity-30 md:opacity-70" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <p className="text-sm text-white/70 md:text-[15px]">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
+            <h1 className="font-display text-[26px] font-extrabold leading-tight tracking-tight md:text-[34px]">{greet}{name ? `, ${name}` : ""}</h1>
+            <p className="mt-1 text-white/75">What are we winning today?</p>
+          </div>
+          <Link href="/documents/new" className="btn bg-white text-brand-ink hover:bg-brand-soft">+ New document</Link>
+        </div>
       </header>
 
       <section aria-labelledby="create-h" className="flex flex-col gap-3.5">
         <h2 id="create-h" className="section-title">What do you want to create?</h2>
         <div className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-5">
           {CREATE.map((c) => (
-            <Link key={c.kind} href={`/documents/new?kind=${c.kind}`} className="card flex flex-col gap-2 p-4 hover:border-[#b3d1fb] md:gap-2.5 md:p-5">
-              <span className={`h-9 w-9 rounded-xl md:h-11 md:w-11 ${c.bg}`} aria-hidden />
+            <Link key={c.kind} href={`/documents/new?kind=${c.kind}`} className="card flex flex-col gap-2 p-4 transition hover:-translate-y-0.5 hover:border-[#b3d1fb] hover:shadow-[0_8px_24px_rgba(1,29,77,.08)] md:gap-2.5 md:p-5">
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl md:h-11 md:w-11 ${c.bg} ${c.fg}`} aria-hidden>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={c.icon} /></svg>
+              </span>
               <span className="text-[15px] font-bold leading-snug md:text-lg">{c.title}</span>
               <span className="hidden text-[15px] leading-snug text-muted sm:block">{c.body}</span>
             </Link>
@@ -78,10 +87,10 @@ export default async function Dashboard() {
         </section>
 
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5">
-          <section aria-labelledby="money-h" className="flex flex-col gap-4 rounded-2xl bg-ink p-5 text-white">
+          <section aria-labelledby="money-h" className="flex flex-col gap-4 rounded-2xl bg-[linear-gradient(160deg,#0066e6,#011d4d)] p-5 text-white">
             <h2 id="money-h" className="font-display text-lg font-bold">Money in motion</h2>
-            <div><div className="text-sm text-[#b9bccb]">Quotes awaiting reply</div><div className="font-display text-xl font-extrabold md:text-2xl md:text-3xl">{money(sum(openQuotes), ws.currency)}</div></div>
-            <div className="rounded-xl bg-[#1f2130] p-3"><div className="text-[13px] text-[#b9bccb]">Invoices overdue</div><div className="text-xl font-bold text-[#fdba74]">{compactMoney(sum(overdue), ws.currency)}</div></div>
+            <div><div className="text-sm text-white/75">Quotes awaiting reply</div><div className="font-display text-xl font-extrabold md:text-2xl md:text-3xl">{money(sum(openQuotes), ws.currency)}</div></div>
+            <div className="rounded-xl bg-white/10 p-3"><div className="text-[13px] text-white/75">Invoices overdue</div><div className="text-xl font-bold text-[#fdba74]">{compactMoney(sum(overdue), ws.currency)}</div></div>
           </section>
           <section aria-labelledby="prof-h" className="card flex flex-col gap-3 p-5">
             <h2 id="prof-h" className="font-display text-lg font-bold">Business profile</h2>
