@@ -7,7 +7,7 @@ export const metadata = { title: "Dashboard" };
 
 const CREATE = [
   { kind: "proposal", title: "Proposal", body: "Win a client with scope, timeline and price.", bg: "bg-brand-soft" },
-  { kind: "quote", title: "Quote or invoice", body: "Line items, VAT and terms, from your price list.", bg: "bg-money-soft" },
+  { kind: "quote", title: "Quote or invoice", body: "Line items, tax and terms, from your price list.", bg: "bg-money-soft" },
   { kind: "projection", title: "Financial projections", body: "3-year P&L, cash flow and break-even.", bg: "bg-fin-soft" },
   { kind: "business_plan", title: "Business plan or deck", body: "For banks, grants and investors.", bg: "bg-plan-soft" },
   { kind: "tender", title: "Bid or tender", body: "Technical and commercial envelopes.", bg: "bg-bid-soft" },
@@ -30,18 +30,18 @@ export default async function Dashboard() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-7">
       <header>
-        <p className="text-[15px] text-muted">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
+        <p className="text-sm text-muted md:text-[15px]">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
         <h1 className="page-title">{greet}{name ? `, ${name}` : ""}</h1>
       </header>
 
       <section aria-labelledby="create-h" className="flex flex-col gap-3.5">
         <h2 id="create-h" className="section-title">What do you want to create?</h2>
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-5">
           {CREATE.map((c) => (
-            <Link key={c.kind} href={`/documents/new?kind=${c.kind}`} className="card flex flex-col gap-2.5 p-5 hover:border-[#c7ccf5]">
-              <span className={`h-11 w-11 rounded-xl ${c.bg}`} aria-hidden />
-              <span className="text-lg font-bold">{c.title}</span>
-              <span className="text-[15px] leading-snug text-muted">{c.body}</span>
+            <Link key={c.kind} href={`/documents/new?kind=${c.kind}`} className="card flex flex-col gap-2 p-4 hover:border-[#c7ccf5] md:gap-2.5 md:p-5">
+              <span className={`h-9 w-9 rounded-xl md:h-11 md:w-11 ${c.bg}`} aria-hidden />
+              <span className="text-[15px] font-bold leading-snug md:text-lg">{c.title}</span>
+              <span className="hidden text-[15px] leading-snug text-muted sm:block">{c.body}</span>
             </Link>
           ))}
         </div>
@@ -80,7 +80,7 @@ export default async function Dashboard() {
         <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-5">
           <section aria-labelledby="money-h" className="flex flex-col gap-4 rounded-2xl bg-ink p-5 text-white">
             <h2 id="money-h" className="font-display text-lg font-bold">Money in motion</h2>
-            <div><div className="text-sm text-[#b9bccb]">Quotes awaiting reply</div><div className="font-display text-3xl font-extrabold">{money(sum(openQuotes), ws.currency)}</div></div>
+            <div><div className="text-sm text-[#b9bccb]">Quotes awaiting reply</div><div className="font-display text-xl font-extrabold md:text-2xl md:text-3xl">{money(sum(openQuotes), ws.currency)}</div></div>
             <div className="rounded-xl bg-[#1f2130] p-3"><div className="text-[13px] text-[#b9bccb]">Invoices overdue</div><div className="text-xl font-bold text-[#fdba74]">{compactMoney(sum(overdue), ws.currency)}</div></div>
           </section>
           <section aria-labelledby="prof-h" className="card flex flex-col gap-3 p-5">

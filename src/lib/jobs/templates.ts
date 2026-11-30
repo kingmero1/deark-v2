@@ -48,6 +48,6 @@ export const TENDER_TECH_SECTIONS: SectionPlan[] = [
   { id: "organisation", heading: "Organisation and key personnel", guidance: "Team facts mapped to required roles." },
   { id: "equipment", heading: "Equipment and facilities", guidance: "Only equipment listed in facts." },
   { id: "experience", heading: "Similar experience", guidance: "Matching past projects from facts." },
-  { id: "local", heading: "Nigerian Content plan", guidance: "Local staffing, suppliers and training from facts; gaps otherwise." },
+  { id: "local", heading: "Local content plan", guidance: "Local staffing, suppliers and training from facts, against any local-content rules in the tender; gaps otherwise." },
   { id: "quality", heading: "Quality plan", guidance: "Quality certifications and procedures from facts." },
 ];

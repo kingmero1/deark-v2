@@ -9,7 +9,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-md">
         <div className="mb-8 flex justify-center"><Logo /></div>
-        <div className="card p-7"><AuthForm mode={mode === "signup" ? "signup" : "signin"} next={next ?? "/dashboard"} /></div>
+        <div className="card p-6 md:p-7"><AuthForm mode={mode === "signup" ? "signup" : "signin"} next={next ?? "/dashboard"} /></div>
       </div>
     </main>
   );

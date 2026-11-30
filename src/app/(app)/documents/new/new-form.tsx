@@ -47,7 +47,7 @@ export function NewDocumentForm(p: Props) {
 
       <div className="flex flex-wrap items-start gap-5">
         <div className="card flex min-w-0 flex-[999_1_480px] flex-col gap-5 p-6">
-          <label className="label">Title<input name="title" className="input" placeholder="e.g. Solar mini-grid for Ayamasa clinic" /></label>
+          <label className="label">Title<input name="title" className="input" placeholder="e.g. Solar power for a rural health clinic" /></label>
           {kind !== "projection" && (
             <label className="label">Client {kind === "pitch_deck" || kind === "business_plan" ? <span className="hint">Optional</span> : null}
               <select name="client_id" className="input" defaultValue={p.clientId ?? ""}>
@@ -65,7 +65,7 @@ export function NewDocumentForm(p: Props) {
                 <span className="hint">{need.length < 120 ? "Add a bit more detail for a stronger draft." : "Good detail."}</span>
               </label>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <label className="label">Budget they mentioned <span className="hint">Optional</span><input name="budget" className="input" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. ₦10–15M" /></label>
+                <label className="label">Budget they mentioned <span className="hint">Optional</span><input name="budget" className="input" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="e.g. 10–15 million" /></label>
                 <label className="label">Decision deadline <span className="hint">Optional</span><input name="deadline" type="date" className="input" /></label>
                 <label className="label">Tone<select name="tone" className="input"><option value="formal, suited to public sector">Formal</option><option value="warm and professional">Warm</option><option value="direct and concise">Direct</option></select></label>
               </div>
@@ -78,7 +78,7 @@ export function NewDocumentForm(p: Props) {
               <label className="label">Who is it for?<select name="audience" className="input"><option value="lender">Bank / development lender</option><option value="investor">Equity investors</option><option value="grant">Grant programme</option></select></label>
               <label className="label">What is the opportunity or plan?<textarea name="need" rows={4} className="textarea" value={need} onChange={(e) => setNeed(e.target.value)} required minLength={40} placeholder="What you want to grow, who your customers are, why now." /></label>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <label className="label">Amount you are asking for<input name="funding_ask" className="input" placeholder="e.g. ₦15,000,000 loan" /></label>
+                <label className="label">Amount you are asking for<input name="funding_ask" className="input" placeholder="e.g. 15,000,000 loan" /></label>
                 <label className="label">Use of funds<input name="use_of_funds" className="input" placeholder="e.g. 2 install vans, working capital" /></label>
               </div>
               <label className="label">Financial projection to use
@@ -89,10 +89,10 @@ export function NewDocumentForm(p: Props) {
 
           {kind === "tender" && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <label className="label">Tender reference<input name="reference" className="input" placeholder="e.g. DBP/ITT/2026/0418" /></label>
+              <label className="label">Tender reference<input name="reference" className="input" placeholder="e.g. ITT/2026/0418" /></label>
               <label className="label">Issued by<input name="issuer" className="input" /></label>
               <label className="label">Closing date and time<input name="closing_at" type="datetime-local" className="input" /></label>
-              <label className="label">Exchange rate for USD lines (₦ per $)<input name="fx_rate" type="number" defaultValue={1550} className="input" /></label>
+              <label className="label">Exchange rate for any USD-priced lines <span className="hint">{p.currency} per 1 USD · leave as 1 if not needed</span><input name="fx_rate" type="number" step="any" defaultValue={1} className="input" /></label>
               <p className="hint sm:col-span-2">Next you&apos;ll upload the tender documents. The AI reads them into a compliance matrix you check line by line.</p>
             </div>
           )}

@@ -4,10 +4,12 @@
  */
 export type Para = { text: string; sources: string[] };
 
-const NUM = /(?:₦|\$|NGN|USD)?\s?\d[\d,]*(?:\.\d+)?\s?(?:%|k|m|bn|million|billion|kwp|kw|kwh)?/gi;
+const SYM = "[$€£₦₹¥₵₱₩₪₺₴₽]|\\b[A-Z]{3}\\b";
+const NUM = new RegExp(`(?:${SYM})?\\s?\\d[\\d,]*(?:\\.\\d+)?\\s?(?:%|[kK][wW][pPhH]?|[kKmM]\\b|bn|BN|[mM]illion|[bB]illion)?`, "g");
+const HAS_MONEY = /[%$€£₦₹¥₵₱₩₪₺₴₽]|\b[A-Z]{3}\b/;
 
 export function normaliseNumber(s: string) {
-  return s.toLowerCase().replace(/[₦$,\s]|ngn|usd/g, "");
+  return s.replace(/[$€£₦₹¥₵₱₩₪₺₴₽,\s]|\b[A-Z]{3}\b/g, "").toLowerCase();
 }
 
 /** Numbers that appear in source material (facts, brief, price list) and may be repeated. */
@@ -25,8 +27,8 @@ export function verifyParagraph(p: Para, validSourceIds: Set<string>, allowed: S
     const n = normaliseNumber(m);
     const digits = n.replace(/[^\d]/g, "");
     // Ignore small counts and years; flag money, percentages and large figures not found in sources.
-    const significant = /%|₦|\$/.test(m) || digits.length >= 4;
-    const isYear = /^(19|20)\d{2}$/.test(digits) && !/[%₦$]/.test(m);
+    const significant = HAS_MONEY.test(m) || digits.length >= 4;
+    const isYear = /^(19|20)\d{2}$/.test(digits) && !HAS_MONEY.test(m);
     if (significant && !isYear && !allowed.has(n)) untraced.push(m.trim());
   }
   let text = p.text;

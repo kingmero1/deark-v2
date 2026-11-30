@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar workspace={ws} workspaces={workspaces} credits={{ used: use?.ai_credits_used ?? 0, total: ws.monthly_ai_credits, plan: ws.plan }} />
-      <main className="min-w-0 flex-1 px-5 py-8 md:px-10">{children}</main>
+      <main className="min-w-0 flex-1 px-4 py-5 md:px-10 md:py-8">{children}</main>
     </div>
   );
 }

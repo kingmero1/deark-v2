@@ -36,13 +36,13 @@ export default async function CatalogPage() {
         <label className="label">Unit<input name="unit" className="input" defaultValue="each" /></label>
         <label className="label">Price ({ws.currency})<input name="price" type="number" min="0" step="0.01" className="input" required /></label>
         <div className="flex flex-col justify-end gap-2">
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="taxable" defaultChecked className="h-5 w-5" />VAT applies</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="taxable" defaultChecked className="h-5 w-5" />{ws.tax_label} applies</label>
           <button className="btn-primary">Add</button>
         </div>
       </form>
       <div className="card overflow-x-auto">
         <table className="w-full min-w-[600px] text-[15px]">
-          <thead><tr className="bg-[#fafbfd] text-left text-[13px] text-muted"><th className="px-5 py-2.5 font-semibold">Item</th><th className="px-2 font-semibold">Unit</th><th className="px-2 text-right font-semibold">Price</th><th className="px-2 font-semibold">VAT</th><th className="px-5" /></tr></thead>
+          <thead><tr className="bg-[#fafbfd] text-left text-[13px] text-muted"><th className="px-5 py-2.5 font-semibold">Item</th><th className="px-2 font-semibold">Unit</th><th className="px-2 text-right font-semibold">Price</th><th className="px-2 font-semibold">{ws.tax_label}</th><th className="px-5" /></tr></thead>
           <tbody>
             {(items ?? []).map((i) => (
               <tr key={i.id} className="border-t border-line-2">

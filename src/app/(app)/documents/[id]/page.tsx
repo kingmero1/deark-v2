@@ -40,7 +40,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <Link href="/documents" className="text-sm font-semibold text-brand">← Documents</Link>
-          <h1 className="mt-1 font-display text-[28px] font-extrabold leading-tight tracking-tight">{doc.title}</h1>
+          <h1 className="mt-1 font-display text-[22px] font-extrabold leading-tight tracking-tight md:text-[28px]">{doc.title}</h1>
           <p className="text-[15px] text-muted">{DOC_KIND_LABEL[doc.kind]}{doc.number ? ` · ${doc.number}` : ""}{client ? <> · <Link className="hover:text-brand" href={`/clients/${client.id}`}>{client.name}</Link></> : ""} · Updated {shortDate(doc.updated_at)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -70,14 +70,14 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
           {(doc.kind === "quote" || doc.kind === "invoice") && (
             <LinesEditor docId={id} mode="quote" initial={(lines ?? []).map(toRow)} catalog={(catalog ?? []).map((c) => ({ ...c, price: Number(c.price) }))}
-              vatRate={Number(ws.vat_rate)} currency={doc.currency} discountPct={Number(doc.discount_pct)} terms={doc.terms} dueDate={doc.due_date} readOnly={!editable} />
+              vatRate={Number(ws.vat_rate)} taxLabel={ws.tax_label} currency={doc.currency} discountPct={Number(doc.discount_pct)} terms={doc.terms} dueDate={doc.due_date} readOnly={!editable} />
           )}
 
           {doc.kind === "projection" && <ProjectionView docId={id} editable={editable} currency={doc.currency} />}
 
           {doc.kind === "tender" && (
             <TenderView docId={id} wsId={ws.id} tab={tab === "commercial" ? "commercial" : "technical"} editable={editable} sections={sections} factNames={factNames}
-              lines={(lines ?? []).map(toRow)} generating={generating} content={doc.content} />
+              lines={(lines ?? []).map(toRow)} generating={generating} content={doc.content} currency={doc.currency} />
           )}
         </div>
 
@@ -150,11 +150,11 @@ function toRow(l: Record<string, unknown>) {
 }
 
 // ───────────────────────── Projection ─────────────────────────
-const FIELDS: [keyof Assumptions, string, string][] = [
-  ["startYear", "First year", ""], ["avgJobValue", "Average job / sale value", "₦"], ["jobsMonth1", "Jobs in month 1", ""],
-  ["monthlyGrowthPct", "Monthly growth in jobs", "%"], ["cogsPct", "Cost of sales", "% of revenue"], ["staffMonthly", "Staff costs (monthly)", "₦"],
-  ["rentMonthly", "Rent & utilities (monthly)", "₦"], ["otherOpexMonthly", "Other running costs (monthly)", "₦"], ["opexGrowthYearlyPct", "Cost growth per year", "%"],
-  ["startingCash", "Cash at start", "₦"], ["loanAmount", "Loan amount", "₦"], ["loanRatePct", "Loan interest (yearly)", "%"], ["loanTermMonths", "Loan term", "months"], ["taxRatePct", "Company tax rate", "%"],
+const FIELDS = (cur: string): [keyof Assumptions, string, string][] => [
+  ["startYear", "First year", ""], ["avgJobValue", "Average job / sale value", cur], ["jobsMonth1", "Jobs in month 1", ""],
+  ["monthlyGrowthPct", "Monthly growth in jobs", "%"], ["cogsPct", "Cost of sales", "% of revenue"], ["staffMonthly", "Staff costs (monthly)", cur],
+  ["rentMonthly", "Rent & utilities (monthly)", cur], ["otherOpexMonthly", "Other running costs (monthly)", cur], ["opexGrowthYearlyPct", "Cost growth per year", "%"],
+  ["startingCash", "Cash at start", cur], ["loanAmount", "Loan amount", cur], ["loanRatePct", "Loan interest (yearly)", "%"], ["loanTermMonths", "Loan term", "months"], ["taxRatePct", "Company tax rate", "%"],
 ];
 
 async function ProjectionView({ docId, editable, currency }: { docId: string; editable: boolean; currency: string }) {
@@ -178,7 +178,7 @@ async function ProjectionView({ docId, editable, currency }: { docId: string; ed
             </label>
           ))}
         </fieldset>
-        {FIELDS.map(([k, label, unit]) => (
+        {FIELDS(currency).map(([k, label, unit]) => (
           <label key={k} className="flex items-center justify-between gap-3 text-[15px]">
             <span className="font-semibold">{label}{unit && <span className="block text-xs font-normal text-muted">{unit}</span>}</span>
             <input name={k} type="number" step="any" defaultValue={a[k]} className="h-10 w-36 rounded-lg border border-[#d5d9e4] px-2 text-right tabular-nums" disabled={!editable} />
@@ -191,10 +191,10 @@ async function ProjectionView({ docId, editable, currency }: { docId: string; ed
       <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-4">
         {!ready && <p className="card p-5 text-muted">Enter at least an average job value and the number of jobs in month 1 to see the model.</p>}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="card p-4"><div className="text-sm text-muted">Year-1 revenue</div><div className="font-display text-2xl font-extrabold">{compactMoney(p.years[0].revenue, currency)}</div></div>
-          <div className="card p-4"><div className="text-sm text-muted">Break-even</div><div className="font-display text-2xl font-extrabold">{p.breakEvenMonth ? `Month ${p.breakEvenMonth}` : "Not reached"}</div></div>
-          <div className="card p-4"><div className="text-sm text-muted">Lowest cash point</div><div className={`font-display text-2xl font-extrabold ${p.lowestCash < 0 ? "text-bad" : ""}`}>{compactMoney(p.lowestCash, currency)}</div></div>
-          <div className="card p-4"><div className="text-sm text-muted">Year-3 net margin</div><div className="font-display text-2xl font-extrabold text-money-ink">{y3.netMarginPct}%</div></div>
+          <div className="card p-4"><div className="text-sm text-muted">Year-1 revenue</div><div className="font-display text-xl font-extrabold md:text-2xl">{compactMoney(p.years[0].revenue, currency)}</div></div>
+          <div className="card p-4"><div className="text-sm text-muted">Break-even</div><div className="font-display text-xl font-extrabold md:text-2xl">{p.breakEvenMonth ? `Month ${p.breakEvenMonth}` : "Not reached"}</div></div>
+          <div className="card p-4"><div className="text-sm text-muted">Lowest cash point</div><div className={`font-display text-xl font-extrabold md:text-2xl ${p.lowestCash < 0 ? "text-bad" : ""}`}>{compactMoney(p.lowestCash, currency)}</div></div>
+          <div className="card p-4"><div className="text-sm text-muted">Year-3 net margin</div><div className="font-display text-xl font-extrabold md:text-2xl text-money-ink">{y3.netMarginPct}%</div></div>
         </div>
         <section className="card p-5" aria-labelledby="ch-h">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -231,9 +231,9 @@ async function ProjectionView({ docId, editable, currency }: { docId: string; ed
 }
 
 // ───────────────────────── Tender ─────────────────────────
-async function TenderView({ docId, wsId, tab, editable, sections, factNames, lines, generating, content }: {
+async function TenderView({ docId, wsId, tab, editable, sections, factNames, lines, generating, content, currency }: {
   docId: string; wsId: string; tab: "technical" | "commercial"; editable: boolean; sections: Section[]; factNames: Record<string, string>;
-  lines: ReturnType<typeof toRow>[]; generating: boolean; content: unknown;
+  lines: ReturnType<typeof toRow>[]; generating: boolean; content: unknown; currency: string;
 }) {
   const { supabase } = await requireWorkspace();
   const [{ data: t }, { data: reqs }] = await Promise.all([
@@ -244,7 +244,8 @@ async function TenderView({ docId, wsId, tab, editable, sections, factNames, lin
   const com = (reqs ?? []).filter((r) => r.envelope === "commercial");
   const met = (list: typeof tech) => (list.length ? Math.round((list.filter((r) => r.status === "met" || r.status === "not_applicable").length / list.length) * 100) : 0);
   const prices = findPrices(sectionsText(content as { sections?: Section[] }));
-  const sum = tenderSum(lines, Number(t?.fx_rate ?? 1550));
+  const sum = tenderSum(lines, Number(t?.fx_rate ?? 1));
+  const showUsd = currency !== "USD";
   const days = t?.closing_at ? daysUntil(t.closing_at) : null;
   const matrix = tab === "technical" ? tech : com;
 
@@ -321,18 +322,18 @@ async function TenderView({ docId, wsId, tab, editable, sections, factNames, lin
           <form action={saveTender.bind(null, docId)} className="card grid grid-cols-2 gap-3 p-5 md:grid-cols-5">
             <label className="label">Reference<input name="reference" defaultValue={t?.reference ?? ""} className="input" disabled={!editable} /></label>
             <label className="label">Issuer<input name="issuer" defaultValue={t?.issuer ?? ""} className="input" disabled={!editable} /></label>
-            <label className="label">₦ per $<input name="fx_rate" type="number" step="any" defaultValue={Number(t?.fx_rate ?? 1550)} className="input" disabled={!editable} /></label>
+            <label className="label">{currency} per USD<input name="fx_rate" type="number" step="any" defaultValue={Number(t?.fx_rate ?? 1)} className="input" disabled={!editable} /></label>
             <label className="label">Min. local content %<input name="min_lc" type="number" step="any" defaultValue={t?.min_local_content_pct ?? ""} className="input" disabled={!editable} /></label>
             {editable && <div className="flex items-end"><button className="btn-secondary w-full">Save</button></div>}
             <input type="hidden" name="closing_at" value={t?.closing_at ? new Date(t.closing_at).toISOString().slice(0, 16) : ""} />
           </form>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="card p-4"><div className="text-sm text-muted">Tender sum (₦ equiv.)</div><div className="font-display text-2xl font-extrabold">{compactMoney(sum.ngnEquivalent, "NGN")}</div></div>
-            <div className="card p-4"><div className="text-sm text-muted">USD part</div><div className="font-display text-2xl font-extrabold">{money(sum.usd, "USD")}</div></div>
-            <div className="card p-4"><div className="text-sm text-muted">Lines priced</div><div className="font-display text-2xl font-extrabold">{lines.filter((l) => l.unit_price > 0 || l.unit_price_usd > 0).length} / {lines.length}</div></div>
+            <div className="card p-4"><div className="text-sm text-muted">Tender sum{showUsd ? ` (${currency} equiv.)` : ""}</div><div className="font-display text-xl font-extrabold md:text-2xl">{compactMoney(sum.localEquivalent, currency)}</div></div>
+            <div className="card p-4"><div className="text-sm text-muted">{showUsd ? "USD part" : "Currency"}</div><div className="font-display text-xl font-extrabold md:text-2xl">{showUsd ? money(sum.usd, "USD") : currency}</div></div>
+            <div className="card p-4"><div className="text-sm text-muted">Lines priced</div><div className="font-display text-xl font-extrabold md:text-2xl">{lines.filter((l) => l.unit_price > 0 || l.unit_price_usd > 0).length} / {lines.length}</div></div>
           </div>
           {editable && <Uploader workspaceId={wsId} purpose="boq" documentId={docId} title="Import the client's BOQ" body="Upload their BOQ template (.xlsx). Lines are read in their own order and numbering, ready to price." button="Upload BOQ" />}
-          <LinesEditor key={lines.length} docId={docId} mode="tender" initial={lines} catalog={[]} vatRate={0} currency="NGN" discountPct={0} terms={null} dueDate={null} fxRate={Number(t?.fx_rate ?? 1550)} readOnly={!editable} />
+          <LinesEditor key={lines.length} docId={docId} mode="tender" initial={lines} catalog={[]} vatRate={0} currency={currency} discountPct={0} terms={null} dueDate={null} fxRate={Number(t?.fx_rate ?? 1)} readOnly={!editable} />
         </>
       )}
     </div>

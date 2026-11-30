@@ -2,7 +2,7 @@ export type Line = { qty: number; unit_price: number; unit_price_usd?: number; t
 
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-/** Quote / invoice totals. VAT applies to taxable lines after the document discount. */
+/** Quote / invoice totals. Sales tax (VAT, GST…) applies to taxable lines after the document discount. */
 export function computeTotals(lines: Line[], opts: { discountPct?: number; vatRate?: number } = {}) {
   const discountPct = Math.min(Math.max(opts.discountPct ?? 0, 0), 100);
   const vatRate = Math.max(opts.vatRate ?? 0, 0);
@@ -32,9 +32,9 @@ export function rateFromBuildup(b: Buildup) {
   return { direct, overhead, risk, cost: r2(cost), margin, rate: r2(cost + margin) };
 }
 
-/** Tender sum: USD and NGN parts, plus NGN equivalent at the tender's exchange rate. */
+/** Tender sum: USD part and local-currency part, plus the local equivalent at the tender's exchange rate (local units per USD). */
 export function tenderSum(lines: Line[], fxRate: number) {
-  let ngn = 0, usd = 0;
-  for (const l of lines) { ngn += r2(l.qty * l.unit_price); usd += r2(l.qty * (l.unit_price_usd ?? 0)); }
-  return { ngn: r2(ngn), usd: r2(usd), ngnEquivalent: r2(ngn + usd * fxRate) };
+  let local = 0, usd = 0;
+  for (const l of lines) { local += r2(l.qty * l.unit_price); usd += r2(l.qty * (l.unit_price_usd ?? 0)); }
+  return { local: r2(local), usd: r2(usd), localEquivalent: r2(local + usd * fxRate) };
 }

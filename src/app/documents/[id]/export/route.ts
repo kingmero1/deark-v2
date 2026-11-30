@@ -28,8 +28,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const ws = wb.addWorksheet("Priced BOQ");
     ws.columns = [
       { header: "No.", key: "ref", width: 8 }, { header: "Description", key: "desc", width: 50 }, { header: "Unit", key: "unit", width: 10 },
-      { header: "Qty", key: "qty", width: 10 }, { header: "Rate USD", key: "usd", width: 14 }, { header: "Rate NGN", key: "ngn", width: 16 },
-      { header: "Amount USD", key: "ausd", width: 16 }, { header: "Amount NGN", key: "angn", width: 18 },
+      { header: "Qty", key: "qty", width: 10 }, { header: "Rate USD", key: "usd", width: 14 }, { header: `Rate ${input.doc.currency}`, key: "ngn", width: 16 },
+      { header: "Amount USD", key: "ausd", width: 16 }, { header: `Amount ${input.doc.currency}`, key: "angn", width: 18 },
     ];
     ws.getRow(1).font = { bold: true };
     input.lines.forEach((l, i) => {

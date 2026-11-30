@@ -170,7 +170,7 @@ async function draftDocument(db: Db, { jobId, workspaceId, documentId }: JobPayl
     : PROPOSAL_SECTIONS;
 
   const context = [
-    `<company>${escapeTags(ws?.name ?? "")}</company>`,
+    `<company country="${escapeTags(ws?.country ?? "")}" currency="${escapeTags(ws?.currency ?? "")}">${escapeTags(ws?.name ?? "")}</company>`,
     client ? `<client>${escapeTags(`${client.name}${client.industry ? `, ${client.industry}` : ""}${client.address ? `, ${client.address}` : ""}`)}</client>` : "",
     `<brief id="BRIEF">${escapeTags(JSON.stringify(brief, null, 1))}</brief>`,
     factsBlock(shortFacts),

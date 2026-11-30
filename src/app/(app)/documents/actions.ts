@@ -62,7 +62,7 @@ export async function createDocument(form: FormData) {
     const closing = str(form.get("closing_at"));
     await supabase.from("tenders").insert({
       document_id: doc.id, workspace_id: ws.id, reference: str(form.get("reference")) || null, issuer: str(form.get("issuer")) || null,
-      closing_at: closing ? new Date(closing).toISOString() : null, fx_rate: Number(form.get("fx_rate") || 1550),
+      closing_at: closing ? new Date(closing).toISOString() : null, fx_rate: Number(form.get("fx_rate") || 1),
     });
   }
   if (clientId) {
@@ -263,7 +263,7 @@ export async function saveTender(docId: string, form: FormData) {
   const closing = str(form.get("closing_at"));
   await supabase.from("tenders").update({
     reference: str(form.get("reference")) || null, issuer: str(form.get("issuer")) || null,
-    closing_at: closing ? new Date(closing).toISOString() : null, fx_rate: Number(form.get("fx_rate") || 1550),
+    closing_at: closing ? new Date(closing).toISOString() : null, fx_rate: Number(form.get("fx_rate") || 1),
     min_local_content_pct: form.get("min_lc") ? Number(form.get("min_lc")) : null, updated_at: new Date().toISOString(),
   }).eq("document_id", docId).eq("workspace_id", ws.id);
   revalidatePath(`/documents/${docId}`);

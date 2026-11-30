@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>Confirm your email</title></head>
+<body style="margin:0;padding:0;background:#F6F7FB;">
+<div style="display:none;max-height:0;overflow:hidden;">Confirm your email to start using DEARK AI.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F7FB;">
+  <tr><td align="center" style="padding:32px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
+      <tr><td style="padding:0 4px 20px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="width:36px;height:36px;background:#4F46E5;border-radius:10px;color:#FFFFFF;font:800 18px/36px Arial,Helvetica,sans-serif;text-align:center;">D</td>
+          <td style="padding-left:10px;font:800 19px Arial,Helvetica,sans-serif;color:#12131A;letter-spacing:-0.3px;">DEARK AI</td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="background:#FFFFFF;border:1px solid #E3E6EE;border-radius:16px;padding:32px 28px;">
+        <h1 style="margin:0 0 12px;font:800 24px/1.25 Arial,Helvetica,sans-serif;color:#12131A;">Confirm your email</h1>
+        <p style="margin:0 0 24px;font:400 16px/1.6 Arial,Helvetica,sans-serif;color:#2B2E3A;">Welcome to DEARK AI. Confirm that <strong>{{ .Email }}</strong> is your email address to finish creating your account.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="border-radius:12px;background:#4F46E5;"><a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 26px;font:700 16px Arial,Helvetica,sans-serif;color:#FFFFFF;text-decoration:none;border-radius:12px;">Confirm my email</a></td>
+        </tr></table>
+        <p style="margin:24px 0 0;font:400 13px/1.6 Arial,Helvetica,sans-serif;color:#5B6070;">If the button doesn't work, copy this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#4338CA;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+      </td></tr>
+      <tr><td style="padding:20px 4px 0;font:400 13px/1.6 Arial,Helvetica,sans-serif;color:#5B6070;">You received this because someone signed up to DEARK AI with this address. If it wasn't you, ignore this email.<br>DEARK AI · Proposals, quotes, financials and tenders written from your real business facts.</td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

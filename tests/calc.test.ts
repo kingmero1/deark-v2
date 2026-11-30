@@ -28,11 +28,11 @@ describe("tender calculations", () => {
     expect(b.cost).toBe(1912950);
     expect(Math.round(b.rate / 1000)).toBe(2150);
   });
-  it("sums USD and NGN parts at the exchange rate", () => {
+  it("sums USD and local parts at the exchange rate", () => {
     const s = tenderSum([{ qty: 1, unit_price: 18500000, unit_price_usd: 42000 }, { qty: 6, unit_price: 3200000, unit_price_usd: 9500 }], 1550);
     expect(s.usd).toBe(99000);
-    expect(s.ngn).toBe(37700000);
-    expect(s.ngnEquivalent).toBe(37700000 + 99000 * 1550);
+    expect(s.local).toBe(37700000);
+    expect(s.localEquivalent).toBe(37700000 + 99000 * 1550);
   });
 });
 

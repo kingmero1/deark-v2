@@ -76,7 +76,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <h2 id="add-h" className="font-display text-lg font-bold">Add a fact by hand</h2>
         <form action={addFact} className="flex flex-wrap items-start gap-3">
           <KindSelect />
-          <textarea name="text" rows={2} className="textarea min-w-[280px] flex-1" placeholder="e.g. Installed a 40 kWp hybrid system for a 60-bed hotel in Port Harcourt in 2024" required minLength={3} />
+          <textarea name="text" rows={2} className="textarea min-w-[280px] flex-1" placeholder="e.g. Installed a 40 kWp hybrid solar system for a 60-bed hotel in 2024" required minLength={3} />
           <button className="btn-primary">Add</button>
         </form>
       </section>

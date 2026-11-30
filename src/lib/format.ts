@@ -1,15 +1,29 @@
-export function money(n: number | null | undefined, currency = "NGN") {
-  const v = Number(n ?? 0);
-  const symbol = currency === "NGN" ? "₦" : currency === "USD" ? "$" : "";
-  const body = v.toLocaleString("en-NG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  return symbol ? `${v < 0 ? "−" : ""}${symbol}${body.replace("-", "")}` : `${body} ${currency}`;
+/** Locale-neutral money formatting using each currency's own symbol (₦, £, €, KSh…). */
+const cache = new Map<string, Intl.NumberFormat>();
+function nf(currency: string, compact = false, cents = false) {
+  const key = `${currency}|${compact}|${cents}`;
+  let f = cache.get(key);
+  if (!f) {
+    try {
+      f = new Intl.NumberFormat("en", {
+        style: "currency", currency, currencyDisplay: "narrowSymbol",
+        ...(compact ? { notation: "compact", maximumFractionDigits: 1 } : { maximumFractionDigits: cents ? 2 : 0, minimumFractionDigits: cents ? 2 : 0 }),
+      });
+    } catch {
+      f = new Intl.NumberFormat("en", compact ? { notation: "compact", maximumFractionDigits: 1 } : { maximumFractionDigits: 2 });
+    }
+    cache.set(key, f);
+  }
+  return f;
 }
 
-export function compactMoney(n: number, currency = "NGN") {
-  const symbol = currency === "NGN" ? "₦" : currency === "USD" ? "$" : "";
-  const abs = Math.abs(n);
-  const s = abs >= 1e9 ? `${(abs / 1e9).toFixed(1)}B` : abs >= 1e6 ? `${(abs / 1e6).toFixed(1)}M` : abs >= 1e3 ? `${(abs / 1e3).toFixed(0)}k` : abs.toFixed(0);
-  return `${n < 0 ? "−" : ""}${symbol}${s}`;
+export function money(n: number | null | undefined, currency = "USD") {
+  const v = Math.round(Number(n ?? 0) * 100) / 100;
+  return nf(currency, false, !Number.isInteger(v)).format(v);
+}
+
+export function compactMoney(n: number, currency = "USD") {
+  return nf(currency, true).format(Number(n ?? 0));
 }
 
 export function shortDate(d: string | Date | null | undefined) {

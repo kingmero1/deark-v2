@@ -36,18 +36,18 @@ export function ContentEditor({ docId, initial, readOnly, serif = true, factName
   return (
     <div className="flex flex-col gap-4">
       {!readOnly && (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white/95 px-4 py-2.5 backdrop-blur">
+        <div className="sticky top-[68px] z-10 flex flex-wrap md:top-0 items-center justify-between gap-3 rounded-xl border border-line bg-white/95 px-4 py-2.5 backdrop-blur">
           <span className="text-[15px]">{gaps > 0 ? <><mark className="needs-info">{gaps} gap{gaps === 1 ? "" : "s"}</mark> to fill before sending</> : <span className="font-semibold text-money-ink">No gaps — ready to review</span>}</span>
           <div className="flex items-center gap-3">{msg && <span role="status" className="text-sm text-muted">{msg}</span>}
             <button type="button" onClick={save} disabled={!dirty || pending} className="btn-primary btn-sm">{pending && !busy ? "Saving…" : dirty ? "Save changes" : "Saved"}</button></div>
         </div>
       )}
-      <article className={`rounded-md bg-white px-6 py-10 shadow-[0_1px_3px_rgba(18,19,26,.08),0_8px_24px_rgba(18,19,26,.06)] md:px-14 ${serif ? "font-serif" : ""} text-[18px] leading-[1.65]`}>
+      <article className={`rounded-md bg-white px-4 py-6 shadow-[0_1px_3px_rgba(18,19,26,.08),0_8px_24px_rgba(18,19,26,.06)] sm:px-8 md:px-14 md:py-10 ${serif ? "font-serif" : ""} text-[16px] leading-[1.6] md:text-[18px] md:leading-[1.65]`}>
         {sections.length === 0 && <p className="font-sans text-muted">No content yet.</p>}
         {sections.map((s) => (
           <section key={s.id} id={`sec-${s.id}`} className="group mb-8 scroll-mt-20">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <h2 className="mb-3 text-[24px] font-bold leading-tight">{s.heading}</h2>
+              <h2 className="mb-2 text-[20px] font-bold leading-tight md:mb-3 md:text-[24px]">{s.heading}</h2>
               {!readOnly && (
                 <div className="flex flex-wrap gap-1 font-sans opacity-100 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
                   <button type="button" className="btn-secondary btn-sm" onClick={() => setEditing(editing === s.id ? null : s.id)}>{editing === s.id ? "Done" : "Edit"}</button>

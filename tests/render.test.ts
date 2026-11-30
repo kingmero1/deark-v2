@@ -5,6 +5,9 @@ describe("envelope guard", () => {
   it("finds currency amounts", () => {
     expect(findPrices("Our rate is ₦2,150,000 per repair and $4,800 for materials").length).toBe(2);
   });
+  it("finds amounts in other currencies", () => {
+    expect(findPrices("Total £12,000, KES 450,000 and 3,000 EUR").length).toBe(3);
+  });
   it("ignores plain technical numbers", () => {
     expect(findPrices("A crew of 6 will inspect 48 km of 12-inch pipeline in 2027.")).toEqual([]);
   });
@@ -12,7 +15,7 @@ describe("envelope guard", () => {
 
 describe("renderDocumentHtml", () => {
   const base = {
-    workspace: { name: "Okoro <Solar>", brand_color: "#0E3B5C", vat_rate: 7.5 },
+    workspace: { name: "Okoro <Solar>", brand_color: "#0E3B5C", vat_rate: 7.5, tax_label: "VAT" },
     client: { name: "Bayelsa Health Trust", address: null, email: null },
     lines: [{ section: null, ref_no: null, description: "Panel", note: null, unit: "each", qty: 2, unit_price: 100, unit_price_usd: 0, taxable: true }],
   };

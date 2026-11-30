@@ -3,6 +3,7 @@
  * the client view link and the PDF/Word export). Templates are HTML + CSS.
  */
 import { computeTotals, tenderSum } from "../calc/totals";
+import { money } from "../format";
 import type { Projection } from "../calc/projection";
 
 export type Template = "modern" | "classic" | "minimal" | "bold";
@@ -12,7 +13,7 @@ export type RenderInput = {
     kind: string; title: string; number: string | null; issue_date: string | null; due_date: string | null; currency: string;
     discount_pct: number; terms: string | null; template: Template; content: { sections?: Section[] } | null;
   };
-  workspace: { name: string; brand_color: string; vat_rate: number; logoUrl?: string | null };
+  workspace: { name: string; brand_color: string; vat_rate: number; tax_label?: string; logoUrl?: string | null };
   client: { name: string; address: string | null; email: string | null } | null;
   lines: { section: string | null; ref_no: string | null; description: string; note: string | null; unit: string; qty: number; unit_price: number; unit_price_usd: number; taxable: boolean }[];
   projection?: Projection | null;
@@ -25,7 +26,7 @@ type Section = { id: string; heading: string; paragraphs: Para[]; bullets?: Para
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const color = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#0E3B5C");
-const fmt = (n: number, cur: string) => `${cur === "NGN" ? "₦" : cur === "USD" ? "$" : ""}${Number(n).toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+const fmt = (n: number, cur: string) => esc(money(n, cur));
 const date = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
 
 /** Highlight [needs info: …] tags so nobody misses them. */
@@ -89,25 +90,32 @@ function linesHtml(input: RenderInput) {
   const cur = doc.currency;
   if (doc.kind === "tender") {
     const fx = input.fxRate ?? 1;
+    const showUsd = cur !== "USD";
     const sum = tenderSum(lines.map((l) => ({ qty: Number(l.qty), unit_price: Number(l.unit_price), unit_price_usd: Number(l.unit_price_usd) })), fx);
     let lastSection: string | null = null;
     const rows = lines.map((l) => {
-      const sec = l.section && l.section !== lastSection ? `<tr class="sec"><td colspan="8">${esc(l.section)}</td></tr>` : "";
+      const sec = l.section && l.section !== lastSection ? `<tr class="sec"><td colspan="${showUsd ? 8 : 6}">${esc(l.section)}</td></tr>` : "";
       lastSection = l.section;
       return `${sec}<tr><td>${esc(l.ref_no)}</td><td>${esc(l.description)}</td><td>${esc(l.unit)}</td><td class="num">${Number(l.qty).toLocaleString()}</td>
-        <td class="num">${l.unit_price_usd ? fmt(l.unit_price_usd, "USD") : "—"}</td><td class="num">${fmt(l.unit_price, "NGN")}</td>
-        <td class="num">${l.unit_price_usd ? fmt(l.unit_price_usd * l.qty, "USD") : "—"}</td><td class="num">${fmt(l.unit_price * l.qty, "NGN")}</td></tr>`;
+        ${showUsd ? `<td class="num">${l.unit_price_usd ? fmt(l.unit_price_usd, "USD") : "—"}</td>` : ""}<td class="num">${fmt(l.unit_price, cur)}</td>
+        ${showUsd ? `<td class="num">${l.unit_price_usd ? fmt(l.unit_price_usd * l.qty, "USD") : "—"}</td>` : ""}<td class="num">${fmt(l.unit_price * l.qty, cur)}</td></tr>`;
     }).join("");
-    return `<h2>Priced bill of quantities</h2><table><thead><tr><th>No.</th><th>Description</th><th>Unit</th><th class="num">Qty</th><th class="num">Rate USD</th><th class="num">Rate NGN</th><th class="num">Amount USD</th><th class="num">Amount NGN</th></tr></thead><tbody>${rows}</tbody></table>
-      <table class="totals"><tr><td>Total USD</td><td class="num">${fmt(sum.usd, "USD")}</td></tr><tr><td>Total NGN</td><td class="num">${fmt(sum.ngn, "NGN")}</td></tr>
-      <tr class="grand"><td>Tender sum (NGN equiv. at ₦${fx.toLocaleString()}/$)</td><td class="num">${fmt(sum.ngnEquivalent, "NGN")}</td></tr></table>`;
+    const head = showUsd
+      ? `<th class="num">Rate USD</th><th class="num">Rate ${esc(cur)}</th><th class="num">Amount USD</th><th class="num">Amount ${esc(cur)}</th>`
+      : `<th class="num">Rate</th><th class="num">Amount</th>`;
+    const totals = showUsd
+      ? `<tr><td>Total USD</td><td class="num">${fmt(sum.usd, "USD")}</td></tr><tr><td>Total ${esc(cur)}</td><td class="num">${fmt(sum.local, cur)}</td></tr>
+         <tr class="grand"><td>Tender sum (${esc(cur)} equivalent at ${fx.toLocaleString("en")} per USD)</td><td class="num">${fmt(sum.localEquivalent, cur)}</td></tr>`
+      : `<tr class="grand"><td>Tender sum</td><td class="num">${fmt(sum.local, cur)}</td></tr>`;
+    return `<h2>Priced bill of quantities</h2><table><thead><tr><th>No.</th><th>Description</th><th>Unit</th><th class="num">Qty</th>${head}</tr></thead><tbody>${rows}</tbody></table>
+      <table class="totals">${totals}</table>`;
   }
   const t = computeTotals(lines.map((l) => ({ qty: Number(l.qty), unit_price: Number(l.unit_price), taxable: l.taxable })), { discountPct: Number(doc.discount_pct), vatRate: Number(workspace.vat_rate) });
   const rows = lines.map((l) => `<tr><td>${esc(l.description)}${l.note ? `<div class="note">${esc(l.note)}</div>` : ""}</td><td class="num">${Number(l.qty).toLocaleString()} ${esc(l.unit)}</td><td class="num">${fmt(l.unit_price, cur)}</td><td class="num">${fmt(l.qty * l.unit_price, cur)}</td></tr>`).join("");
   return `<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead><tbody>${rows}</tbody></table>
     <table class="totals"><tr><td>Subtotal</td><td class="num">${fmt(t.subtotal, cur)}</td></tr>
     ${t.discount ? `<tr><td>Discount (${t.discountPct}%)</td><td class="num">−${fmt(t.discount, cur)}</td></tr>` : ""}
-    <tr><td>VAT ${t.vatRate}%</td><td class="num">${fmt(t.vat, cur)}</td></tr><tr class="grand"><td>Total</td><td class="num">${fmt(t.total, cur)}</td></tr></table>`;
+    <tr><td>${esc(workspace.tax_label || "Tax")} ${t.vatRate}%</td><td class="num">${fmt(t.vat, cur)}</td></tr><tr class="grand"><td>Total</td><td class="num">${fmt(t.total, cur)}</td></tr></table>`;
 }
 
 function projectionHtml(p: Projection, cur: string) {
@@ -149,7 +157,7 @@ export function renderDocumentHtml(input: RenderInput) {
 
 /** Envelope guard: find anything that looks like a price in technical-envelope text. */
 export function findPrices(text: string) {
-  const re = /(?:₦|\$|NGN|USD|N(?=\d))\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|million|bn|billion))?|\b\d[\d,]{4,}(?:\.\d{2})?\s?(?:naira|dollars)\b/gi;
+  const re = /(?:[$€£₦₹¥₵₱₩₪₺₴₽]|\b[A-Z]{3}\b)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|million|bn|billion))?|\b\d[\d,]*(?:\.\d+)?\s?(?:[A-Z]{3}\b|naira|dollars|pounds|euros|rupees|shillings|rand|cedis)/g;
   return [...text.matchAll(re)].map((m) => m[0]);
 }
 

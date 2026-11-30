@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/workspace";
 import { signOut } from "@/app/login/actions";
+import { CountryFields } from "@/components/country-fields";
 
 export const metadata = { title: "Brand & settings" };
 
@@ -9,8 +10,10 @@ async function save(form: FormData) {
   const { supabase, ws, role } = await requireWorkspace();
   if (role !== "owner") throw new Error("Only the workspace owner can change settings.");
   const color = String(form.get("brand_color"));
+  const currency = String(form.get("currency"));
   await supabase.from("workspaces").update({
-    name: String(form.get("name")).trim(), vat_rate: Number(form.get("vat_rate")), currency: String(form.get("currency")),
+    name: String(form.get("name")).trim(), vat_rate: Number(form.get("tax_rate") || 0), country: String(form.get("country") || "XX").slice(0, 2),
+    tax_label: String(form.get("tax_label") || "Tax").slice(0, 30), ...(/^[A-Z]{3}$/.test(currency) ? { currency } : {}),
     brand_color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#0E3B5C",
   }).eq("id", ws.id);
   revalidatePath("/", "layout");
@@ -23,12 +26,9 @@ export default async function SettingsPage() {
       <h1 className="page-title">Brand &amp; settings</h1>
       <form action={save} className="card flex flex-col gap-4 p-6">
         <label className="label">Business name<input name="name" defaultValue={ws.name} className="input" required disabled={role !== "owner"} /></label>
-        <div className="grid grid-cols-3 gap-4">
-          <label className="label">Currency<select name="currency" defaultValue={ws.currency} className="input" disabled={role !== "owner"}><option>NGN</option><option>USD</option></select></label>
-          <label className="label">VAT rate (%)<input name="vat_rate" type="number" step="0.1" defaultValue={ws.vat_rate} className="input" disabled={role !== "owner"} /></label>
-          <label className="label">Brand colour<input name="brand_color" type="color" defaultValue={ws.brand_color} className="input p-1" disabled={role !== "owner"} /></label>
-        </div>
-        <p className="hint">The brand colour is used in your PDF templates.</p>
+        <CountryFields country={ws.country} currency={ws.currency} taxLabel={ws.tax_label} taxRate={Number(ws.vat_rate)} disabled={role !== "owner"} />
+        <p className="hint">Changing the currency affects new documents only.</p>
+        <label className="label max-w-xs">Brand colour <span className="hint">Used in your PDF templates</span><input name="brand_color" type="color" defaultValue={ws.brand_color} className="input p-1" disabled={role !== "owner"} /></label>
         {role === "owner" && <button className="btn-primary self-start">Save settings</button>}
       </form>
       <form action={signOut} className="card flex items-center justify-between p-6">

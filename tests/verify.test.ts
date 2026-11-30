@@ -20,3 +20,14 @@ describe("verifyParagraph", () => {
     expect(r.unsupported).toBe(true);
   });
 });
+
+describe("verifyParagraph in other currencies", () => {
+  const allowed = allowedNumbers(["Maintenance plan £480 per year", "Inverter KES 125,000"]);
+  const ids = new Set(["F1"]);
+  it("accepts figures from the price list in any currency", () => {
+    expect(verifyParagraph({ text: "The maintenance plan costs £480 a year and the inverter KES 125,000.", sources: ["F1"] }, ids, allowed).untraced).toEqual([]);
+  });
+  it("flags invented euro and rupee amounts", () => {
+    expect(verifyParagraph({ text: "Savings of €12,000 or ₹900,000 a year.", sources: ["F1"] }, ids, allowed).untraced.length).toBe(2);
+  });
+});

@@ -34,3 +34,22 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/login");
 }
+
+export async function requestPasswordReset(_: AuthState, form: FormData): Promise<AuthState> {
+  const supabase = await supabaseServer();
+  const origin = process.env.APP_URL || (await headers()).get("origin") || "";
+  const email = String(form.get("email") ?? "").trim();
+  await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback?next=/reset-password` });
+  // Same answer whether or not the address exists, so accounts can't be discovered this way.
+  return { message: "If that email has an account, a reset link is on its way. Check your inbox." };
+}
+
+export async function setNewPassword(_: AuthState, form: FormData): Promise<AuthState> {
+  const supabase = await supabaseServer();
+  const password = String(form.get("password") ?? "");
+  if (password.length < 8) return { error: "Use at least 8 characters." };
+  if (password !== String(form.get("confirm") ?? "")) return { error: "The two passwords don't match." };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: error.message };
+  redirect("/dashboard");
+}

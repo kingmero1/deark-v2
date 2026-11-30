@@ -34,16 +34,16 @@ body { background: var(--color-canvas); color: var(--color-ink); font-family: va
 h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
 
 @utility card { @apply rounded-2xl border border-line bg-white; }
-@utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
+@utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed md:text-base; }
 @utility btn-primary { @apply btn bg-brand text-white hover:bg-brand-ink; }
 @utility btn-secondary { @apply btn border border-line bg-white text-ink-2 hover:bg-canvas; }
 @utility btn-soft { @apply btn bg-brand-soft text-brand-ink hover:bg-[#e2e5ff]; }
 @utility btn-sm { @apply min-h-9 rounded-lg px-3 text-sm; }
-@utility input { @apply h-12 w-full rounded-xl border border-[#d5d9e4] bg-white px-3 text-[15px] outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft; }
-@utility textarea { @apply w-full rounded-xl border border-[#d5d9e4] bg-white p-3 text-[15px] leading-relaxed outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft; }
-@utility label { @apply flex flex-col gap-1.5 text-[15px] font-semibold; }
+@utility input { @apply h-11 w-full rounded-xl border border-[#d5d9e4] bg-white px-3 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft md:h-12 md:text-[15px]; }
+@utility textarea { @apply w-full rounded-xl border border-[#d5d9e4] bg-white p-3 text-base leading-relaxed outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft md:text-[15px]; }
+@utility label { @apply flex flex-col gap-1.5 text-sm font-semibold md:text-[15px]; }
 @utility hint { @apply text-[13px] font-normal text-muted; }
 @utility pill { @apply inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[13px] font-semibold; }
-@utility page-title { @apply font-display text-[34px] font-extrabold tracking-tight; }
-@utility section-title { @apply font-display text-xl font-bold; }
+@utility page-title { @apply font-display text-[26px] leading-tight font-extrabold tracking-tight md:text-[34px]; }
+@utility section-title { @apply font-display text-lg font-bold md:text-xl; }
 @utility needs-info { @apply rounded bg-[#fde68a] px-1 font-sans text-[0.85em] font-semibold text-ink; }

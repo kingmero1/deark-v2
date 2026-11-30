@@ -1,0 +1,11 @@
+alter table public.workspaces add column if not exists tax_label text not null default 'VAT' check (char_length(tax_label) between 1 and 30);
+alter table public.workspaces alter column country set default 'US';
+alter table public.workspaces alter column currency set default 'USD';
+alter table public.workspaces alter column vat_rate set default 0;
+alter table public.workspaces add constraint workspaces_currency_iso check (currency ~ '^[A-Z]{3}$') not valid;
+alter table public.workspaces validate constraint workspaces_currency_iso;
+alter table public.documents alter column currency set default 'USD';
+alter table public.catalog_items alter column currency set default 'USD';
+alter table public.deals alter column currency set default 'USD';
+comment on column public.tenders.fx_rate is 'Units of the document currency per 1 USD, for tenders priced partly in USD';
+alter table public.tenders alter column fx_rate set default 1;

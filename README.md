@@ -50,3 +50,22 @@ In Resend: verify the sending domain used in `EMAIL_FROM`.
 ## Database
 
 Migrations live in `supabase/migrations`. The isolation test (`supabase/tests/rls_isolation.sql`) runs inside a transaction and must return `pass = true` for every row.
+
+## Auth emails
+
+Branded templates are in `supabase/templates/`. In Supabase → Authentication → Email Templates, paste each one into the matching template:
+
+| Template | File | Suggested subject |
+| --- | --- | --- |
+| Confirm signup | `confirm-signup.html` | Confirm your email for DEARK AI |
+| Magic link | `magic-link.html` | Your DEARK AI sign-in link |
+| Reset password | `reset-password.html` | Reset your DEARK AI password |
+| Change email address | `change-email.html` | Confirm your new email |
+| Invite user | `invite.html` | You're invited to DEARK AI |
+
+To send them from your own domain (and avoid Supabase's low default sending limit), set Authentication → SMTP Settings to Resend:
+host `smtp.resend.com`, port `465`, username `resend`, password = your Resend API key, sender = an address on your verified domain.
+
+## Countries, currencies and tax
+
+Each workspace picks a country at sign-up, which pre-fills its currency, tax name (VAT, GST, Sales tax…) and rate (`src/lib/countries.ts`). All three can be changed in Settings. Amounts are formatted with each currency's own symbol.

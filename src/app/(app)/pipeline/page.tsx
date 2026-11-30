@@ -32,10 +32,10 @@ export default async function PipelinePage({ searchParams }: { searchParams: Pro
         </nav>
       </header>
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="card p-4"><div className="text-sm text-muted">Open pipeline</div><div className="font-display text-2xl font-extrabold">{compactMoney(pipeline, ws.currency)}</div></div>
-        <div className="card p-4"><div className="text-sm text-muted">Weighted forecast</div><div className="font-display text-2xl font-extrabold">{compactMoney(weighted, ws.currency)}</div></div>
-        <div className="card p-4"><div className="text-sm text-muted">Open deals</div><div className="font-display text-2xl font-extrabold">{open.length}</div></div>
-        <div className="card p-4"><div className="text-sm text-muted">Clients</div><div className="font-display text-2xl font-extrabold">{clients?.length ?? 0}</div></div>
+        <div className="card p-4"><div className="text-sm text-muted">Open pipeline</div><div className="font-display text-xl font-extrabold md:text-2xl">{compactMoney(pipeline, ws.currency)}</div></div>
+        <div className="card p-4"><div className="text-sm text-muted">Weighted forecast</div><div className="font-display text-xl font-extrabold md:text-2xl">{compactMoney(weighted, ws.currency)}</div></div>
+        <div className="card p-4"><div className="text-sm text-muted">Open deals</div><div className="font-display text-xl font-extrabold md:text-2xl">{open.length}</div></div>
+        <div className="card p-4"><div className="text-sm text-muted">Clients</div><div className="font-display text-xl font-extrabold md:text-2xl">{clients?.length ?? 0}</div></div>
       </div>
 
       <div className="overflow-x-auto pb-1">
