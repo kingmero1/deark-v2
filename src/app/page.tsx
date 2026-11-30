@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Logo } from "@/components/logo";
+import { HeroShowcase } from "@/components/hero-showcase";
 
 const STEPS = [
   ["Teach it your business", "Upload your company profile and past work. You confirm every fact the AI is allowed to use."],
@@ -17,7 +18,8 @@ export default async function Home() {
   return (
     <div className="min-h-screen bg-canvas">
       <section className="relative overflow-hidden bg-brand-ink text-white">
-        <div aria-hidden="true" className="absolute inset-0 bg-[url('/brand/hero-bg.svg')] bg-cover bg-right opacity-25 lg:opacity-100" />
+        <div aria-hidden="true" className="pointer-events-none absolute -left-40 top-20 h-96 w-96 rounded-full bg-[#0171fe] opacity-20 blur-3xl motion-safe:animate-[glow_9s_ease-in-out_infinite]" />
+        <div aria-hidden="true" className="absolute inset-0 bg-[url('/brand/hero-bg.svg')] bg-cover bg-right opacity-25 motion-safe:animate-[drift_24s_ease-in-out_infinite_alternate] lg:opacity-100" />
         <div className="relative mx-auto flex max-w-6xl flex-col px-5 pb-16 pt-6 md:pb-24">
           <header className="flex items-center justify-between">
             <Logo white height={34} />
@@ -26,38 +28,24 @@ export default async function Home() {
 
           <div className="mt-14 grid items-center gap-12 md:mt-20 lg:grid-cols-[1.1fr_1fr]">
             <div>
-              <h1 className="font-display text-[44px] font-extrabold leading-[1.02] tracking-tight sm:text-[64px]">
+              <h1 className="font-display text-[44px] font-extrabold leading-[1.02] tracking-tight sm:text-[64px] motion-safe:animate-[rise_.8s_both]">
                 Win more work<span className="text-[#4da3ff]">.</span>
               </h1>
-              <p className="mt-5 max-w-lg text-lg leading-relaxed text-white/80 sm:text-xl">
+              <p className="mt-5 max-w-lg text-lg leading-relaxed text-white/80 sm:text-xl motion-safe:animate-[rise_.8s_.15s_both]">
                 Proposals, quotes, plans and tenders — drafted by AI from your own facts. Nothing made up.
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/login?mode=signup" className="btn bg-brand px-6 text-white hover:bg-[#0a74ff]">Start free</Link>
+              <div className="mt-8 flex flex-wrap gap-3 motion-safe:animate-[rise_.8s_.3s_both]">
+                <Link href="/login?mode=signup" className="btn bg-white px-6 text-brand-ink shadow-[0_8px_24px_rgba(0,0,0,.25)] hover:bg-brand-soft">Start free</Link>
                 <Link href="/login" className="btn border border-white/30 px-6 text-white hover:bg-white/10">Sign in</Link>
               </div>
-              <ul className="mt-8 flex flex-wrap gap-2 text-sm text-white/80" aria-label="What you can create">
+              <ul className="mt-8 flex flex-wrap gap-2 text-sm text-white/80 motion-safe:animate-[rise_.8s_.45s_both]" aria-label="What you can create">
                 {["Proposals", "Quotes & invoices", "Financial projections", "Business plans", "Pitch decks", "Bids & tenders"].map((t) => (
                   <li key={t} className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5">{t}</li>
                 ))}
               </ul>
             </div>
 
-            {/* Product glimpse: a tender's technical envelope with compliance, a source note and a flagged gap */}
-            <div aria-hidden="true" className="hidden rotate-[1.5deg] rounded-2xl bg-white p-6 text-ink shadow-[0_30px_80px_rgba(0,0,0,.35)] lg:block">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <span className="text-xs font-bold uppercase tracking-widest text-brand">Tender · Technical envelope</span>
-                <span className="pill bg-money-soft text-money-ink">41 of 46 requirements met</span>
-              </div>
-              <div className="font-serif text-[22px] font-bold leading-snug">Methodology for pipeline inspection and repair, Delta field — 3 years</div>
-              <p className="mt-3 font-serif leading-relaxed text-ink-2">
-                A six-person crew supports each in-line inspection run, followed by clamp and sleeve repairs on every defect flagged. Our safety record for the last three years: <mark className="needs-info">[needs info: LTI figures]</mark>.
-              </p>
-              <div className="mt-4 rounded-xl bg-canvas p-3 text-sm text-muted">Source: “Rehabilitated 40 km of pipeline coating for an operator, 2024” — your profile</div>
-              <div className="mt-4 flex items-center justify-between rounded-xl bg-brand-ink px-4 py-3 text-white">
-                <span className="text-sm text-white/75">Envelope check</span><span className="text-sm font-semibold text-[#6ee7b7]">✓ No prices in technical envelope</span>
-              </div>
-            </div>
+            <HeroShowcase />
           </div>
         </div>
       </section>
