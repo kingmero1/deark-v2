@@ -155,7 +155,7 @@ export async function reviseSection(docId: string, sectionId: string, instructio
     if (job) await admin.from("ai_jobs").update({ status: "done", progress: 100, latency_ms: Date.now() - started, finished_at: new Date().toISOString() }).eq("id", job.id);
   } catch (e) {
     if (job) await admin.from("ai_jobs").update({ status: "failed", progress: 100, error: String(e instanceof Error ? e.message : e).slice(0, 2000), latency_ms: Date.now() - started, finished_at: new Date().toISOString() }).eq("id", job.id);
-    throw new Error("The AI couldn't rewrite this section just now. Please try again.");
+    throw new Error("We couldn't rewrite this section just now. Please try again.");
   }
   const ids = new Set(["BRIEF", ...short.map((f) => f.id)]);
   const allowed = allowedNumbers([JSON.stringify(doc.brief), ...short.map((f) => f.text), sectionsText({ sections: [sec] })]);

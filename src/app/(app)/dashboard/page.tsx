@@ -95,7 +95,7 @@ export default async function Dashboard() {
           <section aria-labelledby="prof-h" className="card flex flex-col gap-3 p-5">
             <h2 id="prof-h" className="font-display text-lg font-bold">Business profile</h2>
             <p className="text-[15px] leading-relaxed text-muted">
-              The AI uses <strong className="text-ink">{factCount ?? 0} confirmed facts</strong>.
+              Drafts use <strong className="text-ink">{factCount ?? 0} confirmed facts</strong>.
               {(pendingFacts ?? 0) > 0 && <> {pendingFacts} more are waiting for your review.</>}
               {(factCount ?? 0) < 10 && " Add past projects, certifications and terms so drafts need fewer edits."}
             </p>

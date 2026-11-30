@@ -29,7 +29,7 @@ export default async function Onboarding() {
         <div className="mb-8 flex justify-center"><Logo height={40} /></div>
         <form action={createWorkspace} className="card flex flex-col gap-4 p-7">
           <h1 className="font-display text-xl font-extrabold md:text-2xl">Tell us about your business</h1>
-          <p className="text-muted">This creates your workspace. Next, you&apos;ll add the facts the AI is allowed to use.</p>
+          <p className="text-muted">This creates your workspace. Next, you&apos;ll add the facts your documents are built from.</p>
           <label className="label">Business name<input name="name" className="input" placeholder="e.g. Brightline Engineering Ltd" required maxLength={200} /></label>
           <CountryFields />
           <button className="btn-primary">Create workspace</button>

@@ -21,8 +21,8 @@ export async function checkRate(workspaceId: string, userId: string) {
     db.from("ai_jobs").select("id", { count: "exact", head: true }).eq("created_by", userId).gte("created_at", since),
     db.from("ai_jobs").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).in("status", ["queued", "running"]),
   ]);
-  if ((recent ?? 0) >= PER_USER_PER_10_MIN) throw new RateLimited("You've started a lot of AI tasks in the last few minutes. Please wait a moment and try again.");
-  if ((active ?? 0) >= MAX_ACTIVE_PER_WORKSPACE) throw new RateLimited("A few AI tasks are already running for this workspace. Try again when one finishes.");
+  if ((recent ?? 0) >= PER_USER_PER_10_MIN) throw new RateLimited("You've started a lot of tasks in the last few minutes. Please wait a moment and try again.");
+  if ((active ?? 0) >= MAX_ACTIVE_PER_WORKSPACE) throw new RateLimited("A few tasks are already running for this workspace. Try again when one finishes.");
 }
 
 /** Charge credits; throws CreditsExhausted when the plan's allowance is used up. */
@@ -34,8 +34,8 @@ export async function chargeCredits(workspaceId: string, cost: number) {
   const status = await creditStatus(db, ws);
   if (status.used + cost > status.total) {
     throw new CreditsExhausted(status.plan.creditsPeriod === "once"
-      ? "You've used your free AI credits. Upgrade to keep drafting — see Settings → Plan."
-      : "This workspace has used all its AI credits for the month. Upgrade for more — see Settings → Plan.");
+      ? "You've used your free credits. Upgrade to keep drafting — see Settings → Plan."
+      : "This workspace has used all its credits for the month. Upgrade for more — see Settings → Plan.");
   }
   const month = currentMonth();
   const { data: use } = await db.from("usage").select("ai_credits_used").eq("workspace_id", workspaceId).eq("month", month).maybeSingle();

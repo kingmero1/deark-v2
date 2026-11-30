@@ -46,7 +46,7 @@ export default async function SettingsPage() {
         <span className="font-semibold text-brand">Open →</span>
       </a>
       <a href="/settings/usage" className="card flex items-center justify-between p-6 hover:border-[#b3d1fb]">
-        <span><strong>Usage &amp; costs</strong><span className="block text-sm text-muted">AI credits, tasks run and estimated AI spend this month</span></span>
+        <span><strong>Usage &amp; costs</strong><span className="block text-sm text-muted">Credits used, tasks run and estimated costs this month</span></span>
         <span className="font-semibold text-brand">Open →</span>
       </a>
       <form action={signOut} className="card flex items-center justify-between p-6">

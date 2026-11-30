@@ -29,7 +29,7 @@ export function ContentEditor({ docId, initial, readOnly, serif = true, factName
     setBusy(sid);
     start(async () => {
       try { const s = await reviseSection(docId, sid, instruction); setSections((all) => all.map((x) => (x.id === sid ? { ...x, ...s } : x))); }
-      catch (e) { setMsg(e instanceof Error ? e.message : "AI request failed"); }
+      catch (e) { setMsg(e instanceof Error ? e.message : "Something went wrong. Please try again."); }
       finally { setBusy(null); }
     });
   };

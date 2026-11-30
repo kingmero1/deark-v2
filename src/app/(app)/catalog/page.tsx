@@ -28,7 +28,7 @@ export default async function CatalogPage() {
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <header>
         <h1 className="page-title">Products &amp; prices</h1>
-        <p className="mt-1 text-[17px] text-muted">Quotes and proposals take prices from this list, so the AI never guesses a price.</p>
+        <p className="mt-1 text-[17px] text-muted">Quotes and proposals take prices from this list, so prices are never guessed.</p>
       </header>
       <form action={addItem} className="card grid grid-cols-1 gap-3 p-5 md:grid-cols-[2fr_2fr_1fr_1fr_auto]">
         <label className="label">Name<input name="name" className="input" required placeholder="e.g. 10 kW hybrid inverter" /></label>

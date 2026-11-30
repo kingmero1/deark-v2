@@ -262,7 +262,7 @@ async function TenderView({ docId, wsId, tab, editable, sections, factNames, lin
 
       {editable && tab === "technical" && (
         <Uploader workspaceId={wsId} purpose="requirements" documentId={docId} title="Upload the tender documents"
-          body="ITT, scope of work and addenda (PDF or Word). The AI reads every requirement into the compliance matrix below." button="Upload tender documents" />
+          body="ITT, scope of work and addenda (PDF or Word). Every requirement is read into the compliance matrix below." button="Upload tender documents" />
       )}
 
       <section className="card overflow-hidden" aria-labelledby="cm-h">

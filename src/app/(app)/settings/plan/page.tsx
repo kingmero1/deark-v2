@@ -33,7 +33,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <div className="font-display text-2xl font-extrabold">{current.name}{credits.plan.beta && <span className="pill ml-2 bg-brand-soft align-middle text-brand-ink">Beta: all features on</span>}</div>
         </div>
         <div className="min-w-64 flex-1">
-          <div className="flex justify-between text-sm"><span className="font-semibold">{credits.plan.creditsPeriod === "once" ? "Free AI credits" : "AI credits this month"}</span><span className="tabular-nums text-muted">{credits.used} of {credits.total} used</span></div>
+          <div className="flex justify-between text-sm"><span className="font-semibold">{credits.plan.creditsPeriod === "once" ? "Free credits" : "Credits this month"}</span><span className="tabular-nums text-muted">{credits.used} of {credits.total} used</span></div>
           <div className="mt-2 h-2 rounded-full bg-line-2"><div className="h-2 rounded-full bg-brand" style={{ width: `${pct}%` }} /></div>
           <p className="mt-2 text-sm text-muted">{CREDIT_NOTE}</p>
         </div>

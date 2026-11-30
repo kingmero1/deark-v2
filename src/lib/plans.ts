@@ -29,22 +29,22 @@ export const PLANS: Plan[] = [
   {
     id: "free", name: "Free", monthly: 0, annual: 0, credits: 5, creditsPeriod: "once", seats: 1, kinds: BASIC, watermark: true,
     forWho: "Try it on a real job",
-    features: ["5 AI credits to start", "Proposals, quotes and invoices", "Clients and pipeline", "PDF export with DEARK AI mark"],
+    features: ["5 credits to start", "Proposals, quotes and invoices", "Clients and pipeline", "PDF export with DEARK AI mark"],
   },
   {
     id: "plus", name: "Plus", monthly: 19, annual: 190, credits: 25, creditsPeriod: "month", seats: 1, kinds: BASIC, watermark: false,
     forWho: "Solo business owners",
-    features: ["25 AI credits a month", "Proposals, quotes and invoices", "Client view links with accept", "PDF and Word export, no watermark", "Clients and pipeline"],
+    features: ["25 credits a month", "Proposals, quotes and invoices", "Client view links with accept", "PDF and Word export, no watermark", "Clients and pipeline"],
   },
   {
     id: "pro", name: "Pro", monthly: 49, annual: 490, credits: 75, creditsPeriod: "month", seats: 3, kinds: ALL, watermark: false, highlight: true,
     forWho: "Small teams and contractors",
-    features: ["75 AI credits a month", "Everything in Plus", "Bids and tenders (technical and commercial)", "Financial projections", "Business plans and pitch decks", "3 users"],
+    features: ["75 credits a month", "Everything in Plus", "Bids and tenders (technical and commercial)", "Financial projections", "Business plans and pitch decks", "3 users"],
   },
   {
     id: "business", name: "Business", monthly: 99, annual: 990, credits: 150, creditsPeriod: "month", seats: 10, kinds: ALL, watermark: false,
     forWho: "Larger teams in oil & gas, construction and projects",
-    features: ["150 AI credits a month", "Everything in Pro", "10 users", "Branded templates", "Priority support"],
+    features: ["150 credits a month", "Everything in Pro", "10 users", "Branded templates", "Priority support"],
   },
 ];
 

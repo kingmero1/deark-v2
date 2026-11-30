@@ -3,10 +3,9 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Logo } from "@/components/logo";
 import { HeroShowcase } from "@/components/hero-showcase";
-import { PricingCards } from "@/components/pricing-cards";
 
 const STEPS = [
-  ["Teach it your business", "Upload your company profile and past work. You confirm every fact the AI is allowed to use."],
+  ["Teach it your business", "Upload your company profile and past work. You confirm every fact it is allowed to use."],
   ["Brief it in two minutes", "Pick a document, answer a few questions, choose items from your price list."],
   ["Send it, track it, win it", "Review, export to PDF or Word, send a link, and see when the client opens and accepts."],
 ];
@@ -25,7 +24,7 @@ export default async function Home() {
           <header className="flex items-center justify-between">
             <Logo white height={34} />
             <nav className="flex items-center gap-1">
-              <Link href="#pricing" className="btn text-white/85 hover:bg-white/10 hover:text-white">Pricing</Link>
+              <Link href="/pricing" className="btn text-white/85 hover:bg-white/10 hover:text-white">Pricing</Link>
               <Link href="/login" className="btn border border-white/30 text-white hover:bg-white/10">Sign in</Link>
             </nav>
           </header>
@@ -36,7 +35,7 @@ export default async function Home() {
                 Win more work<span className="text-[#4da3ff]">.</span>
               </h1>
               <p className="mt-5 max-w-lg text-lg leading-relaxed text-white/80 sm:text-xl motion-safe:animate-[rise_.8s_.15s_both]">
-                Proposals, quotes, plans and tenders — drafted by AI from your own facts. Nothing made up.
+                Proposals, quotes, plans and tenders — drafted from your own facts. Nothing made up.
               </p>
               <div className="mt-8 flex flex-wrap gap-3 motion-safe:animate-[rise_.8s_.3s_both]">
                 <Link href="/login?mode=signup" className="btn bg-white px-6 text-brand-ink shadow-[0_8px_24px_rgba(0,0,0,.25)] hover:bg-brand-soft">Start free</Link>
@@ -65,16 +64,6 @@ export default async function Home() {
             </li>
           ))}
         </ol>
-      </section>
-
-      <section id="pricing" className="scroll-mt-6 border-t border-line bg-white" aria-labelledby="pricing-h">
-        <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-14 md:py-20">
-          <div className="text-center">
-            <h2 id="pricing-h" className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">Simple pricing</h2>
-            <p className="mt-2 text-muted">Start free. Upgrade when DEARK AI is winning you jobs. <Link href="/pricing" className="font-semibold text-brand">Compare plans →</Link></p>
-          </div>
-          <PricingCards />
-        </div>
       </section>
 
       <footer className="border-t border-line">

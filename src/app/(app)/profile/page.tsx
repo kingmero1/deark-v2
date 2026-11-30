@@ -40,10 +40,10 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <header>
-        {welcome && <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-brand">Step 2 · Teach the AI about your business</p>}
+        {welcome && <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-brand">Step 2 · Add your business facts</p>}
         <h1 className="page-title">Business profile</h1>
         <p className="mt-1 max-w-2xl text-[17px] leading-relaxed text-muted">
-          The AI only cites facts you confirm here — it never invents clients, numbers or credentials. Anything missing shows in drafts as a yellow <span className="needs-info">[needs info]</span> tag.
+          Drafts only use facts you confirm here — it never invents clients, numbers or credentials. Anything missing shows in drafts as a yellow <span className="needs-info">[needs info]</span> tag.
         </p>
       </header>
 
@@ -82,7 +82,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </section>
 
       <section aria-labelledby="known-h" className="flex flex-col gap-4">
-        <h2 id="known-h" className="section-title">What the AI knows · {confirmed?.length ?? 0} facts</h2>
+        <h2 id="known-h" className="section-title">Your confirmed facts · {confirmed?.length ?? 0}</h2>
         {GROUPS.map((g) => {
           const list = (confirmed ?? []).filter((f) => f.kind === g);
           if (!list.length) return null;

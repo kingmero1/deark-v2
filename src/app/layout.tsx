@@ -9,7 +9,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "DEARK AI", template: "%s · DEARK AI" },
-  description: "Win more work. Proposals, quotes, plans and tenders drafted by AI from your own facts.",
+  description: "Win more work. Proposals, quotes, plans and tenders drafted from your own facts.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

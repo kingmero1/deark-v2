@@ -99,11 +99,11 @@ export function NewDocumentForm(p: Props) {
               <label className="label">Issued by<input name="issuer" className="input" /></label>
               <label className="label">Closing date and time<input name="closing_at" type="datetime-local" className="input" /></label>
               <label className="label">Exchange rate for any USD-priced lines <span className="hint">{p.currency} per 1 USD · leave as 1 if not needed</span><input name="fx_rate" type="number" step="any" defaultValue={1} className="input" /></label>
-              <p className="hint sm:col-span-2">Next you&apos;ll upload the tender documents. The AI reads them into a compliance matrix you check line by line.</p>
+              <p className="hint sm:col-span-2">Next you&apos;ll upload the tender documents. We read them into a compliance matrix you check line by line.</p>
             </div>
           )}
 
-          {kind === "projection" && <p className="text-muted">You&apos;ll enter assumptions on the next screen. All figures are calculated by code, not guessed by the AI.</p>}
+          {kind === "projection" && <p className="text-muted">You&apos;ll enter assumptions on the next screen. All figures are calculated, never guessed.</p>}
 
           {usesCatalog && p.catalog.length > 0 && (
             <fieldset className="flex flex-col gap-2">
@@ -121,10 +121,10 @@ export function NewDocumentForm(p: Props) {
               </div>
             </fieldset>
           )}
-          {usesCatalog && p.catalog.length === 0 && <p className="hint">Tip: add your products and prices under <Link href="/catalog" className="text-brand">Products &amp; prices</Link> so the AI never guesses a price.</p>}
+          {usesCatalog && p.catalog.length === 0 && <p className="hint">Tip: add your products and prices under <Link href="/catalog" className="text-brand">Products &amp; prices</Link> so prices are never guessed.</p>}
 
           <div className="flex flex-wrap items-center gap-3 pt-1"><Submit kind={kind} />
-            {strength !== null && <span className="text-sm text-muted">Uses 1 AI credit</span>}</div>
+            {strength !== null && <span className="text-sm text-muted">Uses 1 credit</span>}</div>
         </div>
 
         {strength !== null && (
@@ -133,7 +133,7 @@ export function NewDocumentForm(p: Props) {
             <div className="grid grid-cols-4 gap-1">{[0, 1, 2, 3].map((i) => <div key={i} className={`h-2 rounded-full ${i < strength ? "bg-money" : "bg-[#e9ebf2]"}`} />)}</div>
             <p className="text-[15px] leading-relaxed text-muted">
               {p.factCount < 5 ? <>Your profile has only {p.factCount} confirmed facts, so “why us” sections will be thin. <Link href="/profile" className="font-semibold text-brand">Add facts</Link>.</>
-                : "Anything the AI can’t support from your facts will be marked [needs info] instead of invented."}
+                : "Anything your facts can’t support will be marked [needs info] instead of invented."}
             </p>
           </aside>
         )}
