@@ -7,8 +7,10 @@ export type ParsedPage = { num: number; text: string };
 export async function parseFile(buf: Buffer, name: string, mime?: string | null): Promise<ParsedPage[]> {
   const lower = name.toLowerCase();
   if (mime === "application/pdf" || lower.endsWith(".pdf")) {
+    // pdf-parse/worker must load first: it installs DOMMatrix (via @napi-rs/canvas), which pdf.js needs on a server.
+    const { CanvasFactory } = await import("pdf-parse/worker");
     const { PDFParse } = await import("pdf-parse");
-    const parser = new PDFParse({ data: new Uint8Array(buf) });
+    const parser = new PDFParse({ data: new Uint8Array(buf), CanvasFactory });
     try {
       const r = await parser.getText();
       return r.pages.map((p) => ({ num: p.num, text: p.text }));
