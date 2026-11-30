@@ -32,7 +32,7 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
 export async function signOut() {
   const supabase = await supabaseServer();
   await supabase.auth.signOut();
-  redirect("/login");
+  redirect("/");
 }
 
 export async function requestPasswordReset(_: AuthState, form: FormData): Promise<AuthState> {
