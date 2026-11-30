@@ -31,6 +31,10 @@ export default async function SettingsPage() {
         <label className="label max-w-xs">Brand colour <span className="hint">Used in your PDF templates</span><input name="brand_color" type="color" defaultValue={ws.brand_color} className="input p-1" disabled={role !== "owner"} /></label>
         {role === "owner" && <button className="btn-primary self-start">Save settings</button>}
       </form>
+      <a href="/settings/usage" className="card flex items-center justify-between p-6 hover:border-[#b3d1fb]">
+        <span><strong>Usage &amp; costs</strong><span className="block text-sm text-muted">AI credits, tasks run and estimated AI spend this month</span></span>
+        <span className="font-semibold text-brand">Open →</span>
+      </a>
       <form action={signOut} className="card flex items-center justify-between p-6">
         <span>Signed in as <strong>{user.email}</strong></span>
         <button className="btn-secondary">Sign out</button>

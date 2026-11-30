@@ -4,7 +4,39 @@ import { supabaseAdmin } from "../supabase/admin";
 import { inngest } from "@/inngest/client";
 import { runJob, type JobKind } from "./index";
 
-export class CreditsExhausted extends Error {}
+/** A job the user can't start right now; the message is safe to show them. */
+export class JobRefused extends Error {}
+export class CreditsExhausted extends JobRefused {}
+export class RateLimited extends JobRefused {}
+
+const PER_USER_PER_10_MIN = Number(process.env.AI_JOBS_PER_USER_PER_10_MIN ?? 20);
+const MAX_ACTIVE_PER_WORKSPACE = Number(process.env.AI_MAX_ACTIVE_JOBS_PER_WORKSPACE ?? 4);
+
+/** Stops one user or workspace from flooding the AI (and the bill). */
+export async function checkRate(workspaceId: string, userId: string) {
+  const db = supabaseAdmin();
+  const since = new Date(Date.now() - 10 * 60_000).toISOString();
+  const [{ count: recent }, { count: active }] = await Promise.all([
+    db.from("ai_jobs").select("id", { count: "exact", head: true }).eq("created_by", userId).gte("created_at", since),
+    db.from("ai_jobs").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).in("status", ["queued", "running"]),
+  ]);
+  if ((recent ?? 0) >= PER_USER_PER_10_MIN) throw new RateLimited("You've started a lot of AI tasks in the last few minutes. Please wait a moment and try again.");
+  if ((active ?? 0) >= MAX_ACTIVE_PER_WORKSPACE) throw new RateLimited("A few AI tasks are already running for this workspace. Try again when one finishes.");
+}
+
+/** Charge credits for the current month; throws CreditsExhausted when the plan's allowance is used up. */
+export async function chargeCredits(workspaceId: string, cost: number) {
+  if (cost <= 0) return;
+  const db = supabaseAdmin();
+  const month = new Date().toISOString().slice(0, 8) + "01";
+  const [{ data: ws }, { data: use }] = await Promise.all([
+    db.from("workspaces").select("monthly_ai_credits").eq("id", workspaceId).single(),
+    db.from("usage").select("ai_credits_used").eq("workspace_id", workspaceId).eq("month", month).maybeSingle(),
+  ]);
+  const used = use?.ai_credits_used ?? 0;
+  if (used + cost > (ws?.monthly_ai_credits ?? 0)) throw new CreditsExhausted("This workspace has used all its AI credits for the month.");
+  await db.from("usage").upsert({ workspace_id: workspaceId, month, ai_credits_used: used + cost });
+}
 
 const CREDIT_COST: Record<JobKind, number> = { extract_facts: 1, draft_document: 1, extract_requirements: 2, import_boq: 0 };
 
@@ -14,17 +46,8 @@ const CREDIT_COST: Record<JobKind, number> = { extract_facts: 1, draft_document:
  */
 export async function startJob(kind: JobKind, args: { workspaceId: string; userId: string; fileId?: string; documentId?: string }) {
   const db = supabaseAdmin();
-  const cost = CREDIT_COST[kind];
-  if (cost > 0) {
-    const month = new Date().toISOString().slice(0, 8) + "01";
-    const [{ data: ws }, { data: use }] = await Promise.all([
-      db.from("workspaces").select("monthly_ai_credits").eq("id", args.workspaceId).single(),
-      db.from("usage").select("ai_credits_used").eq("workspace_id", args.workspaceId).eq("month", month).maybeSingle(),
-    ]);
-    const used = use?.ai_credits_used ?? 0;
-    if (used + cost > (ws?.monthly_ai_credits ?? 0)) throw new CreditsExhausted("This workspace has used all its AI credits for the month.");
-    await db.from("usage").upsert({ workspace_id: args.workspaceId, month, ai_credits_used: used + cost });
-  }
+  await checkRate(args.workspaceId, args.userId);
+  await chargeCredits(args.workspaceId, CREDIT_COST[kind]);
   const { data: job, error } = await db.from("ai_jobs").insert({
     workspace_id: args.workspaceId, document_id: args.documentId ?? null, file_id: args.fileId ?? null,
     kind, status: "queued", message: "Queued", created_by: args.userId,

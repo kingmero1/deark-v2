@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { editorContext } from "@/lib/actions-common";
-import { startJob, CreditsExhausted } from "@/lib/jobs/dispatch";
+import { startJob, JobRefused } from "@/lib/jobs/dispatch";
 import type { JobKind } from "@/lib/jobs";
 
 /**
@@ -20,7 +20,7 @@ export async function registerUpload(input: { path: string; name: string; mime: 
     const jobId = await startJob(kind, { workspaceId: ws.id, userId: user.id, fileId: file.id, documentId: input.documentId });
     return { ok: true as const, jobId };
   } catch (e) {
-    if (e instanceof CreditsExhausted) return { ok: false as const, error: e.message };
+    if (e instanceof JobRefused) return { ok: false as const, error: e.message };
     throw e;
   } finally {
     revalidatePath("/profile");

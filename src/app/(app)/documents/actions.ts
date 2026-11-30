@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Resend } from "resend";
 import { editorContext } from "@/lib/actions-common";
-import { startJob, CreditsExhausted } from "@/lib/jobs/dispatch";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { startJob, JobRefused, checkRate, chargeCredits } from "@/lib/jobs/dispatch";
 import { computeTotals } from "@/lib/calc/totals";
 import { DEFAULT_ASSUMPTIONS, type Assumptions } from "@/lib/calc/projection";
 import { aiObject } from "@/lib/ai/run";
@@ -15,6 +16,7 @@ import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
 const KINDS = ["proposal", "quote", "invoice", "projection", "business_plan", "pitch_deck", "tender"] as const;
 type Kind = (typeof KINDS)[number];
 const DRAFTED: Kind[] = ["proposal", "business_plan", "pitch_deck"];
+const REVISE_CREDITS = 0; // section rewrites are free but rate-limited and cost-tracked
 const str = (v: FormDataEntryValue | null) => (v == null ? "" : String(v).trim());
 
 export async function createDocument(form: FormData) {
@@ -68,15 +70,17 @@ export async function createDocument(form: FormData) {
   if (clientId) {
     await supabase.from("activities").insert({ workspace_id: ws.id, client_id: clientId, document_id: doc.id, kind: "document", summary: `${title} created` });
   }
+  let notice = "";
   if (DRAFTED.includes(kind)) {
     try {
       await startJob("draft_document", { workspaceId: ws.id, userId: user.id, documentId: doc.id });
     } catch (e) {
       await supabase.from("documents").update({ status: "draft" }).eq("id", doc.id);
-      if (!(e instanceof CreditsExhausted)) throw e;
+      if (!(e instanceof JobRefused)) throw e;
+      notice = `?notice=${encodeURIComponent(e.message)}`;
     }
   }
-  redirect(`/documents/${doc.id}`);
+  redirect(`/documents/${doc.id}${notice}`);
 }
 
 export async function regenerate(docId: string) {
@@ -120,7 +124,17 @@ const ReviseSchema = z.object({
 
 /** Rewrite one section on request ("shorter", "more formal", a typed instruction), keeping the grounding rules. */
 export async function reviseSection(docId: string, sectionId: string, instruction: string) {
-  const { supabase, ws } = await editorContext();
+  const { supabase, ws, user } = await editorContext();
+  try {
+    await checkRate(ws.id, user.id);
+    await chargeCredits(ws.id, REVISE_CREDITS);
+  } catch (e) {
+    if (e instanceof JobRefused) throw new Error(e.message);
+    throw e;
+  }
+  const admin = supabaseAdmin();
+  const { data: job } = await admin.from("ai_jobs").insert({ workspace_id: ws.id, document_id: docId, kind: "revise_section", status: "running", message: instruction.slice(0, 80), created_by: user.id }).select("id").single();
+  const started = Date.now();
   const { data: doc } = await supabase.from("documents").select("kind, title, brief, content").eq("id", docId).eq("workspace_id", ws.id).single();
   if (!doc) throw new Error("Not found");
   const sections = (doc.content?.sections ?? []) as z.infer<typeof ContentSchema>["sections"];
@@ -129,11 +143,18 @@ export async function reviseSection(docId: string, sectionId: string, instructio
   const { data: facts } = await supabase.from("facts").select("id, kind, text").eq("workspace_id", ws.id).eq("status", "confirmed").limit(80);
   const map = new Map<string, string>();
   const short = (facts ?? []).map((f, i) => { map.set(`F${i + 1}`, f.id); return { ...f, id: `F${i + 1}` }; });
-  const { output } = await aiObject({
-    task: "draft", schema: ReviseSchema,
+  let output: z.infer<typeof ReviseSchema>;
+  try {
+    ({ output } = await aiObject({
+    task: "draft", schema: ReviseSchema, jobId: job?.id,
     system: GROUNDING_RULES + (doc.kind === "tender" ? "\nTechnical envelope: never mention prices or amounts." : ""),
     prompt: `${factsBlock(short)}\n<brief id="BRIEF">${escapeTags(JSON.stringify(doc.brief))}</brief>\n\nCurrent section "${escapeTags(sec.heading)}":\n<document>${escapeTags(JSON.stringify({ paragraphs: sec.paragraphs, bullets: sec.bullets }))}</document>\n\nInstruction from the user: ${escapeTags(instruction.slice(0, 500))}\nKeep every [needs info: …] tag unless a fact now answers it. Return the revised section.`,
-  });
+    }));
+    if (job) await admin.from("ai_jobs").update({ status: "done", progress: 100, latency_ms: Date.now() - started, finished_at: new Date().toISOString() }).eq("id", job.id);
+  } catch (e) {
+    if (job) await admin.from("ai_jobs").update({ status: "failed", progress: 100, error: String(e instanceof Error ? e.message : e).slice(0, 2000), latency_ms: Date.now() - started, finished_at: new Date().toISOString() }).eq("id", job.id);
+    throw new Error("The AI couldn't rewrite this section just now. Please try again.");
+  }
   const ids = new Set(["BRIEF", ...short.map((f) => f.id)]);
   const allowed = allowedNumbers([JSON.stringify(doc.brief), ...short.map((f) => f.text), sectionsText({ sections: [sec] })]);
   const fix = (p: { text: string; sources: string[] }) => { const v = verifyParagraph(p, ids, allowed); return { text: v.text, sources: v.sources.map((s) => map.get(s) ?? s) }; };

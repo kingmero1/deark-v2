@@ -13,9 +13,9 @@ import { runProjection, DEFAULT_ASSUMPTIONS, type Assumptions, type Scenario } f
 import { tenderSum } from "@/lib/calc/totals";
 import { addRequirement, convertDocument, deleteDocument, regenerate, saveProjection, saveTender, setDocumentFields, updateRequirement } from "../actions";
 
-export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; notice?: string }> }) {
   const { id } = await params;
-  const { tab } = await searchParams;
+  const { tab, notice } = await searchParams;
   const { supabase, ws, role } = await requireWorkspace();
   const { data: doc } = await supabase.from("documents").select("*, clients(id, name, email)").eq("id", id).eq("workspace_id", ws.id).maybeSingle();
   if (!doc) notFound();
@@ -51,6 +51,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         </div>
       </header>
 
+      {notice && <div role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-warn">{notice.slice(0, 200)} Your brief is saved — use Regenerate when you&apos;re ready.</div>}
       {generating && (
         <div role="status" className="flex items-center gap-3 rounded-xl border border-[#b3d1fb] bg-brand-soft px-4 py-3 text-brand-ink">
           <span className="h-3 w-3 animate-pulse rounded-full bg-brand" />

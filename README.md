@@ -69,3 +69,23 @@ host `smtp.resend.com`, port `465`, username `resend`, password = your Resend AP
 ## Countries, currencies and tax
 
 Each workspace picks a country at sign-up, which pre-fills its currency, tax name (VAT, GST, Sales tax…) and rate (`src/lib/countries.ts`). All three can be changed in Settings. Amounts are formatted with each currency's own symbol.
+
+## Background jobs (Inngest)
+
+Every AI job runs as **prepare → part 0…N → finish** (`src/lib/jobs/index.ts`). With `JOBS_MODE=inline` the parts run one after another inside the web process — fine for testing, but a redeploy mid-job loses it. With `JOBS_MODE=inngest` each part is a durable step: retried on its own up to 3 times, never long enough to hit a time limit, and capped at 2 concurrent jobs per workspace.
+
+To switch on:
+1. Sign up at inngest.com → create an app → **Sync new app** with URL `https://<APP_URL>/api/inngest`.
+2. Copy the **Event key** and **Signing key** into Railway as `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`.
+3. Set `JOBS_MODE=inngest` and redeploy. Runs appear in the Inngest dashboard.
+
+## Error tracking (Sentry)
+
+Off until a DSN is set. Create a Next.js project at sentry.io, then set `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN` (same value) in Railway and redeploy. Server errors, browser errors and failed AI jobs are reported; document text is not.
+
+## Usage, costs and limits
+
+**Settings → Usage & costs** shows AI tasks, credits and estimated spend this month. Limits (environment variables):
+- `AI_JOBS_PER_USER_PER_10_MIN` (default 20)
+- `AI_MAX_ACTIVE_JOBS_PER_WORKSPACE` (default 4)
+- Monthly credits per workspace: `workspaces.monthly_ai_credits` (default 50)
