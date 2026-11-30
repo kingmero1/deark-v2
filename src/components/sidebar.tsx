@@ -46,7 +46,7 @@ export function Sidebar({ workspace, workspaces, credits }: {
           );
         })}
       </div>
-      <div className="mt-auto flex flex-col gap-2 rounded-2xl border border-line bg-[#fbfbfe] p-3.5">
+      <div className="mt-auto flex flex-col gap-2 rounded-2xl border border-line bg-[#f8faff] p-3.5">
         <div className="text-sm font-semibold">AI credits this month</div>
         <div className="h-2 rounded-full bg-[#e9ebf2]"><div className="h-2 rounded-full bg-brand" style={{ width: `${pct}%` }} /></div>
         <div className="text-[13px] text-muted">{credits.used} of {credits.total} used · {credits.plan} plan</div>

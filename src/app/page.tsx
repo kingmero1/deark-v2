@@ -9,7 +9,7 @@ export default async function Home() {
   if (data.user) redirect("/dashboard");
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-8">
-      <header className="flex items-center justify-between"><Logo /><Link href="/login" className="btn-secondary">Sign in</Link></header>
+      <header className="flex items-center justify-between"><Logo height={36} /><Link href="/login" className="btn-secondary">Sign in</Link></header>
       <section className="my-auto max-w-2xl py-12 sm:py-20">
         <p className="mb-3 text-sm font-semibold uppercase tracking-wider text-brand">For small businesses, contractors and consultancies</p>
         <h1 className="font-display text-[32px] font-extrabold leading-tight tracking-tight sm:text-5xl">Proposals, quotes, financials and tenders — written from your real business facts.</h1>

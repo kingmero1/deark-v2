@@ -8,7 +8,7 @@ export default function ResetPasswordPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-md">
-        <div className="mb-8 flex justify-center"><Logo /></div>
+        <div className="mb-8 flex justify-center"><Logo height={40} /></div>
         <form action={action} className="card flex flex-col gap-4 p-6 md:p-7">
           <h1 className="font-display text-2xl font-extrabold">Choose a new password</h1>
           <label className="label">New password<input name="password" type="password" minLength={8} className="input" autoComplete="new-password" required /></label>

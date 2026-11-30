@@ -9,7 +9,7 @@ export default function ForgotPage() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-md">
-        <div className="mb-8 flex justify-center"><Logo /></div>
+        <div className="mb-8 flex justify-center"><Logo height={40} /></div>
         <form action={action} className="card flex flex-col gap-4 p-6 md:p-7">
           <h1 className="font-display text-2xl font-extrabold">Reset your password</h1>
           <p className="text-muted">Enter your email and we&apos;ll send you a link to choose a new password.</p>

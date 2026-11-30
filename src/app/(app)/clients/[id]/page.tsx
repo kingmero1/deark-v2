@@ -38,7 +38,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 <span className="text-sm text-muted">{[c.role, c.is_decision_maker ? "decision maker" : null].filter(Boolean).join(" · ")}</span>
                 <span className="text-sm">{[c.phone, c.email].filter(Boolean).join(" · ")}</span></div>
             ))}
-            <details className="rounded-xl border border-dashed border-[#c7ccf5] p-3">
+            <details className="rounded-xl border border-dashed border-[#b3d1fb] p-3">
               <summary className="cursor-pointer font-semibold text-brand-ink">+ Add contact</summary>
               <form action={addContact.bind(null, client.id)} className="mt-3 flex flex-col gap-2">
                 <input name="name" className="input" placeholder="Name" required aria-label="Name" />

@@ -25,7 +25,7 @@ type Para = { text: string; sources?: string[] };
 type Section = { id: string; heading: string; paragraphs: Para[]; bullets?: Para[]; gaps?: string[] };
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-const color = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#0E3B5C");
+const color = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#011D4D");
 const fmt = (n: number, cur: string) => esc(money(n, cur));
 const date = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
 

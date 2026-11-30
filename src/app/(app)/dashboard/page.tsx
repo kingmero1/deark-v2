@@ -38,7 +38,7 @@ export default async function Dashboard() {
         <h2 id="create-h" className="section-title">What do you want to create?</h2>
         <div className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-5">
           {CREATE.map((c) => (
-            <Link key={c.kind} href={`/documents/new?kind=${c.kind}`} className="card flex flex-col gap-2 p-4 hover:border-[#c7ccf5] md:gap-2.5 md:p-5">
+            <Link key={c.kind} href={`/documents/new?kind=${c.kind}`} className="card flex flex-col gap-2 p-4 hover:border-[#b3d1fb] md:gap-2.5 md:p-5">
               <span className={`h-9 w-9 rounded-xl md:h-11 md:w-11 ${c.bg}`} aria-hidden />
               <span className="text-[15px] font-bold leading-snug md:text-lg">{c.title}</span>
               <span className="hidden text-[15px] leading-snug text-muted sm:block">{c.body}</span>

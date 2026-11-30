@@ -10,9 +10,9 @@
   --color-line: #e3e6ee;
   --color-line-2: #eef0f5;
   --color-canvas: #f6f7fb;
-  --color-brand: #4f46e5;
-  --color-brand-ink: #3730a3;
-  --color-brand-soft: #eef0ff;
+  --color-brand: #0066e6;
+  --color-brand-ink: #011d4d;
+  --color-brand-soft: #e8f1ff;
   --color-money: #0e8a6a;
   --color-money-ink: #0b6b51;
   --color-money-soft: #e3f5ee;
@@ -20,9 +20,9 @@
   --color-fin-soft: #fdeee4;
   --color-plan: #be185d;
   --color-plan-soft: #fce8f1;
-  --color-bid: #0369a1;
-  --color-bid-ink: #075985;
-  --color-bid-soft: #e0f2fe;
+  --color-bid: #011d4d;
+  --color-bid-ink: #011d4d;
+  --color-bid-soft: #e5eaf3;
   --color-warn: #8a5300;
   --color-warn-soft: #fff4db;
   --color-bad: #a11b1b;
@@ -37,7 +37,7 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 @utility btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed md:text-base; }
 @utility btn-primary { @apply btn bg-brand text-white hover:bg-brand-ink; }
 @utility btn-secondary { @apply btn border border-line bg-white text-ink-2 hover:bg-canvas; }
-@utility btn-soft { @apply btn bg-brand-soft text-brand-ink hover:bg-[#e2e5ff]; }
+@utility btn-soft { @apply btn bg-brand-soft text-brand-ink hover:bg-[#d6e7ff]; }
 @utility btn-sm { @apply min-h-9 rounded-lg px-3 text-sm; }
 @utility input { @apply h-11 w-full rounded-xl border border-[#d5d9e4] bg-white px-3 text-base outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft md:h-12 md:text-[15px]; }
 @utility textarea { @apply w-full rounded-xl border border-[#d5d9e4] bg-white p-3 text-base leading-relaxed outline-none focus:border-brand focus:ring-2 focus:ring-brand-soft md:text-[15px]; }

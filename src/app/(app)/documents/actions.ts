@@ -295,7 +295,7 @@ export async function sendDocument(docId: string, _: unknown, form: FormData) {
     to, replyTo: user.email ?? undefined,
     subject: `${doc.title}${doc.number ? ` (${doc.number})` : ""} — ${ws.name}`,
     text: `${message}\n\nView the document: ${link}\n\n— ${ws.name}`,
-    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#12131A">${message.split("\n").map((l) => `<p>${l.replace(/[<>&]/g, "")}</p>`).join("")}<p><a href="${link}" style="display:inline-block;background:#4F46E5;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">View ${doc.title.replace(/[<>&]/g, "")}</a></p><p style="color:#5B6070">— ${ws.name.replace(/[<>&]/g, "")}</p></div>`,
+    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#12131A">${message.split("\n").map((l) => `<p>${l.replace(/[<>&]/g, "")}</p>`).join("")}<p><a href="${link}" style="display:inline-block;background:#0066E6;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">View ${doc.title.replace(/[<>&]/g, "")}</a></p><p style="color:#5B6070">— ${ws.name.replace(/[<>&]/g, "")}</p></div>`,
   });
   if (error) return { error: error.message };
   await supabase.from("documents").update({ status: "sent" }).eq("id", docId);

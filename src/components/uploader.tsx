@@ -35,7 +35,7 @@ export function Uploader({ workspaceId, purpose, documentId, title, body, button
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-4 rounded-2xl border-2 border-dashed border-[#c7ccf5] bg-[#fbfbff] p-5">
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border-2 border-dashed border-[#b3d1fb] bg-[#f7faff] p-5">
         <div className="min-w-[240px] flex-1">
           <div className="text-[17px] font-bold">{title}</div>
           <div className="text-[15px] text-muted">{body}</div>

@@ -26,7 +26,7 @@ export default async function Onboarding() {
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-lg">
-        <div className="mb-8 flex justify-center"><Logo /></div>
+        <div className="mb-8 flex justify-center"><Logo height={40} /></div>
         <form action={createWorkspace} className="card flex flex-col gap-4 p-7">
           <h1 className="font-display text-xl font-extrabold md:text-2xl">Tell us about your business</h1>
           <p className="text-muted">This creates your workspace. Next, you&apos;ll add the facts the AI is allowed to use.</p>

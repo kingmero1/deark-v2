@@ -52,7 +52,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       </header>
 
       {generating && (
-        <div role="status" className="flex items-center gap-3 rounded-xl border border-[#c7ccf5] bg-brand-soft px-4 py-3 text-brand-ink">
+        <div role="status" className="flex items-center gap-3 rounded-xl border border-[#b3d1fb] bg-brand-soft px-4 py-3 text-brand-ink">
           <span className="h-3 w-3 animate-pulse rounded-full bg-brand" />
           Writing your draft from confirmed facts — {sections.length} section{sections.length === 1 ? "" : "s"} done. You can leave this page; it keeps going.
         </div>

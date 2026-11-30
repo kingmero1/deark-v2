@@ -14,7 +14,7 @@ async function save(form: FormData) {
   await supabase.from("workspaces").update({
     name: String(form.get("name")).trim(), vat_rate: Number(form.get("tax_rate") || 0), country: String(form.get("country") || "XX").slice(0, 2),
     tax_label: String(form.get("tax_label") || "Tax").slice(0, 30), ...(/^[A-Z]{3}$/.test(currency) ? { currency } : {}),
-    brand_color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#0E3B5C",
+    brand_color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#011D4D",
   }).eq("id", ws.id);
   revalidatePath("/", "layout");
 }
