@@ -1,0 +1,36 @@
+"use server";
+import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { supabaseServer } from "@/lib/supabase/server";
+
+export type AuthState = { error?: string; message?: string };
+
+const safeNext = (n: FormDataEntryValue | null) => {
+  const s = String(n ?? "");
+  return s.startsWith("/") && !s.startsWith("//") ? s : "/dashboard";
+};
+
+export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
+  const supabase = await supabaseServer();
+  const { error } = await supabase.auth.signInWithPassword({ email: String(form.get("email")), password: String(form.get("password")) });
+  if (error) return { error: error.message };
+  redirect(safeNext(form.get("next")));
+}
+
+export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
+  const supabase = await supabaseServer();
+  const origin = process.env.APP_URL || (await headers()).get("origin") || "";
+  const { data, error } = await supabase.auth.signUp({
+    email: String(form.get("email")), password: String(form.get("password")),
+    options: { emailRedirectTo: `${origin}/auth/callback?next=/onboarding`, data: { full_name: String(form.get("name") ?? "") } },
+  });
+  if (error) return { error: error.message };
+  if (data.session) redirect("/onboarding");
+  return { message: "Check your email to confirm your account, then come back to sign in." };
+}
+
+export async function signOut() {
+  const supabase = await supabaseServer();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
