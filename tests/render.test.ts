@@ -1,0 +1,30 @@
+import { describe, expect, it } from "vitest";
+import { findPrices, renderDocumentHtml, countGaps } from "../src/lib/export/render";
+
+describe("envelope guard", () => {
+  it("finds currency amounts", () => {
+    expect(findPrices("Our rate is ₦2,150,000 per repair and $4,800 for materials").length).toBe(2);
+  });
+  it("ignores plain technical numbers", () => {
+    expect(findPrices("A crew of 6 will inspect 48 km of 12-inch pipeline in 2027.")).toEqual([]);
+  });
+});
+
+describe("renderDocumentHtml", () => {
+  const base = {
+    workspace: { name: "Okoro <Solar>", brand_color: "#0E3B5C", vat_rate: 7.5 },
+    client: { name: "Bayelsa Health Trust", address: null, email: null },
+    lines: [{ section: null, ref_no: null, description: "Panel", note: null, unit: "each", qty: 2, unit_price: 100, unit_price_usd: 0, taxable: true }],
+  };
+  it("escapes HTML and computes quote totals", () => {
+    const html = renderDocumentHtml({ ...base, doc: { kind: "quote", title: "QT", number: "QT-0001", issue_date: "2026-11-30", due_date: null, currency: "NGN", discount_pct: 0, terms: null, template: "modern", content: null } });
+    expect(html).toContain("Okoro &lt;Solar&gt;");
+    expect(html).toContain("₦215");
+  });
+  it("highlights needs-info gaps", () => {
+    const content = { sections: [{ id: "a", heading: "A", paragraphs: [{ text: "Cuts diesel by [needs info: litres]." }] }] };
+    const html = renderDocumentHtml({ ...base, doc: { kind: "proposal", title: "P", number: null, issue_date: null, due_date: null, currency: "NGN", discount_pct: 0, terms: null, template: "classic", content } });
+    expect(html).toContain('<mark class="gap">');
+    expect(countGaps(content)).toBe(1);
+  });
+});

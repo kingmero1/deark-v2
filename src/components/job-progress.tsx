@@ -9,7 +9,7 @@ export function JobProgress({ jobId, onDone, compact }: { jobId: string; onDone?
   const [job, setJob] = useState<Job | null>(null);
   const done = useRef(false);
   const cb = useRef(onDone);
-  cb.current = onDone;
+  useEffect(() => { cb.current = onDone; }, [onDone]);
   useEffect(() => {
     const supabase = supabaseBrowser();
     let timer: ReturnType<typeof setTimeout>;

@@ -1,0 +1,305 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { Resend } from "resend";
+import { editorContext } from "@/lib/actions-common";
+import { startJob, CreditsExhausted } from "@/lib/jobs/dispatch";
+import { computeTotals } from "@/lib/calc/totals";
+import { DEFAULT_ASSUMPTIONS, type Assumptions } from "@/lib/calc/projection";
+import { aiObject } from "@/lib/ai/run";
+import { GROUNDING_RULES, escapeTags, factsBlock } from "@/lib/ai/prompts";
+import { allowedNumbers, verifyParagraph } from "@/lib/ai/verify";
+import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
+
+const KINDS = ["proposal", "quote", "invoice", "projection", "business_plan", "pitch_deck", "tender"] as const;
+type Kind = (typeof KINDS)[number];
+const DRAFTED: Kind[] = ["proposal", "business_plan", "pitch_deck"];
+const str = (v: FormDataEntryValue | null) => (v == null ? "" : String(v).trim());
+
+export async function createDocument(form: FormData) {
+  const { supabase, ws, user } = await editorContext();
+  const kind = str(form.get("kind")) as Kind;
+  if (!KINDS.includes(kind)) throw new Error("Unknown document type");
+  const clientId = str(form.get("client_id")) || null;
+  const catalogItemIds = form.getAll("catalog").map(String).filter(Boolean);
+  const brief = Object.fromEntries(Object.entries({
+    need: str(form.get("need")), budget: str(form.get("budget")), deadline: str(form.get("deadline")), tone: str(form.get("tone")),
+    audience: str(form.get("audience")), fundingAsk: str(form.get("funding_ask")), useOfFunds: str(form.get("use_of_funds")),
+    projectionId: str(form.get("projection_id")), timeline: str(form.get("timeline")), notes: str(form.get("notes")),
+    catalogItemIds: catalogItemIds.length ? catalogItemIds : undefined,
+  }).filter(([, v]) => v !== "" && v !== undefined));
+
+  let number: string | null = null;
+  if (kind === "quote" || kind === "invoice" || kind === "tender" || kind === "proposal") {
+    const { data } = await supabase.rpc("next_doc_number", { ws: ws.id, doc_kind: kind });
+    number = data as string;
+  }
+  const title = str(form.get("title")) || ({ proposal: "New proposal", quote: "New quotation", invoice: "New invoice", projection: "Financial projection", business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "New tender" } as const)[kind];
+  const due = kind === "quote" ? new Date(Date.now() + 30 * 864e5) : kind === "invoice" ? new Date(Date.now() + 14 * 864e5) : null;
+
+  const { data: doc, error } = await supabase.from("documents").insert({
+    workspace_id: ws.id, kind, title, client_id: clientId, deal_id: str(form.get("deal_id")) || null, number, brief,
+    currency: ws.currency, due_date: due?.toISOString().slice(0, 10) ?? null,
+    status: DRAFTED.includes(kind) ? "generating" : "draft",
+  }).select("id").single();
+  if (error || !doc) throw new Error(error?.message ?? "Could not create document");
+
+  if (kind === "quote" || kind === "invoice") {
+    if (catalogItemIds.length) {
+      const { data: items } = await supabase.from("catalog_items").select("*").in("id", catalogItemIds).eq("workspace_id", ws.id);
+      await supabase.from("line_items").insert((items ?? []).map((it, i) => ({
+        workspace_id: ws.id, document_id: doc.id, position: i, description: it.name, note: it.description, unit: it.unit,
+        qty: 1, unit_price: it.price, taxable: it.taxable, catalog_item_id: it.id,
+      })));
+    }
+    await recomputeTotals(doc.id);
+  }
+  if (kind === "projection") {
+    await supabase.from("financial_models").insert({ document_id: doc.id, workspace_id: ws.id, assumptions: DEFAULT_ASSUMPTIONS });
+  }
+  if (kind === "tender") {
+    const closing = str(form.get("closing_at"));
+    await supabase.from("tenders").insert({
+      document_id: doc.id, workspace_id: ws.id, reference: str(form.get("reference")) || null, issuer: str(form.get("issuer")) || null,
+      closing_at: closing ? new Date(closing).toISOString() : null, fx_rate: Number(form.get("fx_rate") || 1550),
+    });
+  }
+  if (clientId) {
+    await supabase.from("activities").insert({ workspace_id: ws.id, client_id: clientId, document_id: doc.id, kind: "document", summary: `${title} created` });
+  }
+  if (DRAFTED.includes(kind)) {
+    try {
+      await startJob("draft_document", { workspaceId: ws.id, userId: user.id, documentId: doc.id });
+    } catch (e) {
+      await supabase.from("documents").update({ status: "draft" }).eq("id", doc.id);
+      if (!(e instanceof CreditsExhausted)) throw e;
+    }
+  }
+  redirect(`/documents/${doc.id}`);
+}
+
+export async function regenerate(docId: string) {
+  const { supabase, ws, user } = await editorContext();
+  await supabase.from("documents").update({ status: "generating", content: { sections: [] } }).eq("id", docId).eq("workspace_id", ws.id);
+  try {
+    await startJob("draft_document", { workspaceId: ws.id, userId: user.id, documentId: docId });
+  } catch (e) {
+    await supabase.from("documents").update({ status: "draft" }).eq("id", docId);
+    return { error: e instanceof Error ? e.message : "Could not start" };
+  }
+  revalidatePath(`/documents/${docId}`);
+  return {};
+}
+
+// ───────────────────────── Content editing ─────────────────────────
+const ContentSchema = z.object({
+  sections: z.array(z.object({
+    id: z.string(), heading: z.string(),
+    paragraphs: z.array(z.object({ text: z.string(), sources: z.array(z.string()).default([]) })),
+    bullets: z.array(z.object({ text: z.string(), sources: z.array(z.string()).default([]) })).default([]),
+    gaps: z.array(z.string()).default([]),
+  })),
+});
+
+export async function saveContent(docId: string, json: string) {
+  const { supabase, ws } = await editorContext();
+  const parsed = ContentSchema.parse(JSON.parse(json));
+  const { data: cur } = await supabase.from("documents").select("content").eq("id", docId).eq("workspace_id", ws.id).single();
+  const content = { ...(cur?.content ?? {}), sections: parsed.sections };
+  await supabase.from("documents").update({ content }).eq("id", docId).eq("workspace_id", ws.id);
+  await supabase.from("document_versions").insert({ workspace_id: ws.id, document_id: docId, content, source: "user" });
+  revalidatePath(`/documents/${docId}`);
+  return { gaps: countGaps(content) };
+}
+
+const ReviseSchema = z.object({
+  paragraphs: z.array(z.object({ text: z.string(), sources: z.array(z.string()) })),
+  bullets: z.array(z.object({ text: z.string(), sources: z.array(z.string()) })),
+});
+
+/** Rewrite one section on request ("shorter", "more formal", a typed instruction), keeping the grounding rules. */
+export async function reviseSection(docId: string, sectionId: string, instruction: string) {
+  const { supabase, ws } = await editorContext();
+  const { data: doc } = await supabase.from("documents").select("kind, title, brief, content").eq("id", docId).eq("workspace_id", ws.id).single();
+  if (!doc) throw new Error("Not found");
+  const sections = (doc.content?.sections ?? []) as z.infer<typeof ContentSchema>["sections"];
+  const sec = sections.find((s) => s.id === sectionId);
+  if (!sec) throw new Error("Section not found");
+  const { data: facts } = await supabase.from("facts").select("id, kind, text").eq("workspace_id", ws.id).eq("status", "confirmed").limit(80);
+  const map = new Map<string, string>();
+  const short = (facts ?? []).map((f, i) => { map.set(`F${i + 1}`, f.id); return { ...f, id: `F${i + 1}` }; });
+  const { output } = await aiObject({
+    task: "draft", schema: ReviseSchema,
+    system: GROUNDING_RULES + (doc.kind === "tender" ? "\nTechnical envelope: never mention prices or amounts." : ""),
+    prompt: `${factsBlock(short)}\n<brief id="BRIEF">${escapeTags(JSON.stringify(doc.brief))}</brief>\n\nCurrent section "${escapeTags(sec.heading)}":\n<document>${escapeTags(JSON.stringify({ paragraphs: sec.paragraphs, bullets: sec.bullets }))}</document>\n\nInstruction from the user: ${escapeTags(instruction.slice(0, 500))}\nKeep every [needs info: …] tag unless a fact now answers it. Return the revised section.`,
+  });
+  const ids = new Set(["BRIEF", ...short.map((f) => f.id)]);
+  const allowed = allowedNumbers([JSON.stringify(doc.brief), ...short.map((f) => f.text), sectionsText({ sections: [sec] })]);
+  const fix = (p: { text: string; sources: string[] }) => { const v = verifyParagraph(p, ids, allowed); return { text: v.text, sources: v.sources.map((s) => map.get(s) ?? s) }; };
+  const next = sections.map((s) => (s.id === sectionId ? { ...s, paragraphs: output.paragraphs.map(fix), bullets: output.bullets.map(fix) } : s));
+  const content = { ...(doc.content ?? {}), sections: next };
+  await supabase.from("documents").update({ content }).eq("id", docId).eq("workspace_id", ws.id);
+  await supabase.from("document_versions").insert({ workspace_id: ws.id, document_id: docId, content, source: "ai" });
+  revalidatePath(`/documents/${docId}`);
+  return next.find((s) => s.id === sectionId)!;
+}
+
+// ───────────────────────── Quotes, invoices, BOQ ─────────────────────────
+async function recomputeTotals(docId: string) {
+  const { supabase, ws } = await editorContext();
+  const [{ data: doc }, { data: lines }] = await Promise.all([
+    supabase.from("documents").select("discount_pct").eq("id", docId).eq("workspace_id", ws.id).single(),
+    supabase.from("line_items").select("qty, unit_price, unit_price_usd, taxable").eq("document_id", docId).eq("workspace_id", ws.id),
+  ]);
+  const totals = computeTotals((lines ?? []).map((l) => ({ qty: Number(l.qty), unit_price: Number(l.unit_price), unit_price_usd: Number(l.unit_price_usd), taxable: l.taxable })), { discountPct: Number(doc?.discount_pct ?? 0), vatRate: Number(ws.vat_rate) });
+  await supabase.from("documents").update({ totals }).eq("id", docId).eq("workspace_id", ws.id);
+  return totals;
+}
+
+const LinesSchema = z.object({
+  lines: z.array(z.object({
+    section: z.string().nullable().optional(), ref_no: z.string().nullable().optional(), description: z.string().min(1), note: z.string().nullable().optional(),
+    unit: z.string().default("each"), qty: z.coerce.number().min(0), unit_price: z.coerce.number().min(0), unit_price_usd: z.coerce.number().min(0).default(0),
+    taxable: z.boolean().default(true), catalog_item_id: z.string().nullable().optional(), buildup: z.any().optional(),
+  })),
+  discount_pct: z.coerce.number().min(0).max(100).default(0),
+  terms: z.string().nullable().optional(), due_date: z.string().nullable().optional(), title: z.string().optional(), client_id: z.string().nullable().optional(),
+});
+
+export async function saveLines(docId: string, json: string) {
+  const { supabase, ws } = await editorContext();
+  const input = LinesSchema.parse(JSON.parse(json));
+  await supabase.from("line_items").delete().eq("document_id", docId).eq("workspace_id", ws.id);
+  if (input.lines.length) {
+    const { error } = await supabase.from("line_items").insert(input.lines.map((l, i) => ({ ...l, workspace_id: ws.id, document_id: docId, position: i })));
+    if (error) throw new Error(error.message);
+  }
+  await supabase.from("documents").update({
+    discount_pct: input.discount_pct, terms: input.terms ?? null, due_date: input.due_date || null,
+    ...(input.title ? { title: input.title } : {}), ...(input.client_id !== undefined ? { client_id: input.client_id || null } : {}),
+  }).eq("id", docId).eq("workspace_id", ws.id);
+  const totals = await recomputeTotals(docId);
+  revalidatePath(`/documents/${docId}`);
+  return totals;
+}
+
+/** Copy a document's lines into a new quote or invoice. */
+export async function convertDocument(docId: string, to: "quote" | "invoice") {
+  const { supabase, ws } = await editorContext();
+  const { data: src } = await supabase.from("documents").select("*").eq("id", docId).eq("workspace_id", ws.id).single();
+  if (!src) throw new Error("Not found");
+  const { data: number } = await supabase.rpc("next_doc_number", { ws: ws.id, doc_kind: to });
+  const due = new Date(Date.now() + (to === "invoice" ? 14 : 30) * 864e5).toISOString().slice(0, 10);
+  const { data: doc, error } = await supabase.from("documents").insert({
+    workspace_id: ws.id, kind: to, title: src.title, client_id: src.client_id, deal_id: src.deal_id, source_document_id: src.id,
+    number, currency: src.currency, discount_pct: src.discount_pct, terms: src.terms, template: src.template, due_date: due, brief: src.brief,
+  }).select("id").single();
+  if (error || !doc) throw new Error(error?.message);
+  const { data: lines } = await supabase.from("line_items").select("*").eq("document_id", docId);
+  if (lines?.length) {
+    await supabase.from("line_items").insert(lines.map((l) => { const { id: _id, created_at: _c, ...rest } = l; void _id; void _c; return { ...rest, document_id: doc.id }; }));
+  } else if (Array.isArray(src.brief?.catalogItemIds)) {
+    const { data: items } = await supabase.from("catalog_items").select("*").in("id", src.brief.catalogItemIds).eq("workspace_id", ws.id);
+    await supabase.from("line_items").insert((items ?? []).map((it, i) => ({ workspace_id: ws.id, document_id: doc.id, position: i, description: it.name, note: it.description, unit: it.unit, qty: 1, unit_price: it.price, taxable: it.taxable, catalog_item_id: it.id })));
+  }
+  await recomputeTotals(doc.id);
+  redirect(`/documents/${doc.id}`);
+}
+
+export async function setDocumentFields(docId: string, form: FormData) {
+  const { supabase, ws } = await editorContext();
+  const patch: Record<string, unknown> = {};
+  const template = str(form.get("template"));
+  if (["modern", "classic", "minimal", "bold"].includes(template)) patch.template = template;
+  const status = str(form.get("status"));
+  if (["draft", "in_review", "sent", "viewed", "accepted", "declined", "paid", "overdue", "submitted"].includes(status)) patch.status = status;
+  const title = str(form.get("title"));
+  if (title) patch.title = title;
+  if (form.has("client_id")) patch.client_id = str(form.get("client_id")) || null;
+  await supabase.from("documents").update(patch).eq("id", docId).eq("workspace_id", ws.id);
+  revalidatePath(`/documents/${docId}`);
+}
+
+export async function deleteDocument(docId: string) {
+  const { supabase, ws } = await editorContext();
+  await supabase.from("documents").delete().eq("id", docId).eq("workspace_id", ws.id);
+  redirect("/documents");
+}
+
+// ───────────────────────── Projections ─────────────────────────
+export async function saveProjection(docId: string, form: FormData) {
+  const { supabase, ws } = await editorContext();
+  const a: Assumptions = { ...DEFAULT_ASSUMPTIONS };
+  for (const k of Object.keys(DEFAULT_ASSUMPTIONS) as (keyof Assumptions)[]) {
+    const v = form.get(k);
+    if (v !== null && v !== "") a[k] = Number(String(v).replace(/,/g, ""));
+  }
+  const scenario = ["cautious", "base", "ambitious"].includes(str(form.get("scenario"))) ? str(form.get("scenario")) : "base";
+  await supabase.from("financial_models").upsert({ document_id: docId, workspace_id: ws.id, assumptions: a, scenario, updated_at: new Date().toISOString() });
+  revalidatePath(`/documents/${docId}`);
+}
+
+// ───────────────────────── Tenders ─────────────────────────
+export async function updateRequirement(id: string, docId: string, form: FormData) {
+  const { supabase, ws } = await editorContext();
+  const status = str(form.get("status"));
+  await supabase.from("requirements").update({
+    response: str(form.get("response")) || null, ...(["gap", "in_review", "met", "not_applicable"].includes(status) ? { status } : {}),
+  }).eq("id", id).eq("workspace_id", ws.id);
+  revalidatePath(`/documents/${docId}`);
+}
+
+export async function addRequirement(docId: string, form: FormData) {
+  const { supabase, ws } = await editorContext();
+  const text = str(form.get("text"));
+  if (!text) return;
+  await supabase.from("requirements").insert({ workspace_id: ws.id, document_id: docId, clause: str(form.get("clause")) || null, text, envelope: str(form.get("envelope")) === "commercial" ? "commercial" : "technical" });
+  revalidatePath(`/documents/${docId}`);
+}
+
+export async function saveTender(docId: string, form: FormData) {
+  const { supabase, ws } = await editorContext();
+  const closing = str(form.get("closing_at"));
+  await supabase.from("tenders").update({
+    reference: str(form.get("reference")) || null, issuer: str(form.get("issuer")) || null,
+    closing_at: closing ? new Date(closing).toISOString() : null, fx_rate: Number(form.get("fx_rate") || 1550),
+    min_local_content_pct: form.get("min_lc") ? Number(form.get("min_lc")) : null, updated_at: new Date().toISOString(),
+  }).eq("document_id", docId).eq("workspace_id", ws.id);
+  revalidatePath(`/documents/${docId}`);
+}
+
+export async function draftTechnical(docId: string) {
+  return regenerate(docId);
+}
+
+// ───────────────────────── Send ─────────────────────────
+export async function sendDocument(docId: string, _: unknown, form: FormData) {
+  const { supabase, ws, user } = await editorContext();
+  const { data: doc } = await supabase.from("documents").select("*").eq("id", docId).eq("workspace_id", ws.id).single();
+  if (!doc) return { error: "Document not found" };
+  const gaps = countGaps(doc.content);
+  if (gaps > 0 && form.get("waive") !== "on") return { error: `This document still has ${gaps} [needs info] gap${gaps === 1 ? "" : "s"}. Fix them, or tick the box to send anyway.` };
+  if (doc.kind === "tender") {
+    const prices = findPrices(sectionsText(doc.content));
+    if (prices.length) return { error: `The technical envelope mentions prices (${prices.slice(0, 3).join(", ")}). Remove them before sending.` };
+  }
+  const to = str(form.get("to"));
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return { error: "Enter a valid email address." };
+  if (!process.env.RESEND_API_KEY) return { error: "Email is not configured yet (RESEND_API_KEY is missing)." };
+  const link = `${process.env.APP_URL}/d/${doc.share_token}`;
+  const message = str(form.get("message"));
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM || "DEARK AI <onboarding@resend.dev>",
+    to, replyTo: user.email ?? undefined,
+    subject: `${doc.title}${doc.number ? ` (${doc.number})` : ""} — ${ws.name}`,
+    text: `${message}\n\nView the document: ${link}\n\n— ${ws.name}`,
+    html: `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#12131A">${message.split("\n").map((l) => `<p>${l.replace(/[<>&]/g, "")}</p>`).join("")}<p><a href="${link}" style="display:inline-block;background:#4F46E5;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">View ${doc.title.replace(/[<>&]/g, "")}</a></p><p style="color:#5B6070">— ${ws.name.replace(/[<>&]/g, "")}</p></div>`,
+  });
+  if (error) return { error: error.message };
+  await supabase.from("documents").update({ status: "sent" }).eq("id", docId);
+  if (doc.client_id) await supabase.from("activities").insert({ workspace_id: ws.id, client_id: doc.client_id, document_id: docId, deal_id: doc.deal_id, kind: "sent", summary: `${doc.title} sent to ${to}` });
+  revalidatePath(`/documents/${docId}`);
+  return { ok: true };
+}

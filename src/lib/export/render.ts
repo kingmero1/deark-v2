@@ -1,0 +1,162 @@
+/**
+ * Renders any document to a standalone HTML page (used by the print view,
+ * the client view link and the PDF/Word export). Templates are HTML + CSS.
+ */
+import { computeTotals, tenderSum } from "../calc/totals";
+import type { Projection } from "../calc/projection";
+
+export type Template = "modern" | "classic" | "minimal" | "bold";
+
+export type RenderInput = {
+  doc: {
+    kind: string; title: string; number: string | null; issue_date: string | null; due_date: string | null; currency: string;
+    discount_pct: number; terms: string | null; template: Template; content: { sections?: Section[] } | null;
+  };
+  workspace: { name: string; brand_color: string; vat_rate: number; logoUrl?: string | null };
+  client: { name: string; address: string | null; email: string | null } | null;
+  lines: { section: string | null; ref_no: string | null; description: string; note: string | null; unit: string; qty: number; unit_price: number; unit_price_usd: number; taxable: boolean }[];
+  projection?: Projection | null;
+  fxRate?: number;
+  envelope?: "technical" | "commercial";
+};
+
+type Para = { text: string; sources?: string[] };
+type Section = { id: string; heading: string; paragraphs: Para[]; bullets?: Para[]; gaps?: string[] };
+
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const color = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#0E3B5C");
+const fmt = (n: number, cur: string) => `${cur === "NGN" ? "₦" : cur === "USD" ? "$" : ""}${Number(n).toLocaleString("en-NG", { maximumFractionDigits: 2 })}`;
+const date = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
+
+/** Highlight [needs info: …] tags so nobody misses them. */
+function rich(text: string) {
+  return esc(text).replace(/\[needs info:?([^\]]*)\]/gi, (_, w) => `<mark class="gap">[needs info${w ? ":" + w : ""}]</mark>`);
+}
+
+const KIND_TITLE: Record<string, string> = {
+  proposal: "Proposal", quote: "Quotation", invoice: "Invoice", projection: "Financial projection",
+  business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "Technical proposal",
+};
+
+function css(t: Template, brand: string) {
+  const serif = t === "classic";
+  return `
+  @page { size: A4; margin: 18mm 16mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: ${serif ? "'Source Serif 4', Georgia, serif" : "Inter, 'Helvetica Neue', Arial, sans-serif"}; font-size: 11pt; line-height: 1.55; color: #12131A; }
+  h1, h2, h3 { font-family: ${serif ? "'Source Serif 4', Georgia, serif" : "Manrope, Inter, Arial, sans-serif"}; line-height: 1.2; }
+  .wrap { max-width: 800px; margin: 0 auto; padding: 32px 36px; }
+  header.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding: ${t === "modern" || t === "bold" ? "24px 28px" : "0 0 16px"};
+    ${t === "modern" ? `background: ${brand}; color: #fff; border-radius: 4px;` : t === "bold" ? `background: ${brand}; color: #fff; padding-top: 60px; padding-bottom: 40px;` : t === "classic" ? `border-bottom: 2px solid ${brand};` : "border-bottom: 1px solid #E3E6EE;"} }
+  header.top .co { font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: ${t === "bold" ? "22pt" : "15pt"}; letter-spacing: -0.01em; }
+  header.top .meta { text-align: right; font-size: 9.5pt; opacity: .9; }
+  header.top .kind { font-weight: 700; font-size: 13pt; letter-spacing: .04em; text-transform: uppercase; }
+  .title { font-size: ${t === "bold" ? "26pt" : "20pt"}; margin: 28px 0 6px; ${t === "minimal" ? "font-weight: 600;" : ""} }
+  .for { color: #5B6070; margin-bottom: 24px; }
+  h2 { font-size: 14pt; margin: 26px 0 8px; ${t === "classic" ? `color: ${brand};` : ""} ${t === "minimal" ? "font-weight: 600;" : ""} }
+  p { margin: 0 0 10px; }
+  ul { margin: 0 0 12px; padding-left: 20px; }
+  mark.gap { background: #FDE68A; padding: 0 3px; border-radius: 2px; font-family: Inter, sans-serif; font-size: 9.5pt; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 10pt; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-weight: 700; padding: 7px 6px; border-bottom: 2px solid ${brand}; }
+  td { padding: 7px 6px; border-bottom: 1px solid #EEF0F5; vertical-align: top; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  td .note { color: #5B6070; font-size: 9pt; }
+  tr.sec td { font-weight: 700; background: #F6F7FB; }
+  .totals { margin-left: auto; width: 300px; }
+  .totals td { border: 0; padding: 4px 6px; }
+  .totals tr.grand td { font-weight: 800; font-size: 13pt; border-top: 2px solid #12131A; padding-top: 8px; }
+  .terms { margin-top: 24px; font-size: 9.5pt; color: #2B2E3A; }
+  .slide { page-break-after: always; border: 1px solid #E3E6EE; border-radius: 6px; padding: 36px 40px; margin-bottom: 20px; min-height: 360px; }
+  .slide .kicker { text-transform: uppercase; letter-spacing: .1em; font-size: 9pt; font-weight: 700; color: ${brand}; }
+  .slide h2 { font-size: 22pt; margin: 6px 0 14px; color: #12131A; }
+  .sign { margin-top: 36px; display: flex; gap: 40px; } .sign div { flex: 1; border-top: 1px solid #12131A; padding-top: 6px; font-size: 9.5pt; color: #5B6070; }
+  footer { margin-top: 36px; font-size: 8.5pt; color: #5B6070; border-top: 1px solid #E3E6EE; padding-top: 8px; }`;
+}
+
+function sectionsHtml(sections: Section[], deck: boolean) {
+  return sections.map((s) => {
+    const body = s.paragraphs.map((p) => `<p>${rich(p.text)}</p>`).join("") +
+      (s.bullets?.length ? `<ul>${s.bullets.map((b) => `<li>${rich(b.text)}</li>`).join("")}</ul>` : "");
+    return deck
+      ? `<section class="slide"><div class="kicker">${esc(s.heading)}</div>${s.paragraphs[0] ? `<h2>${rich(s.paragraphs[0].text)}</h2>` : ""}${s.paragraphs.slice(1).map((p) => `<p>${rich(p.text)}</p>`).join("")}${s.bullets?.length ? `<ul>${s.bullets.map((b) => `<li>${rich(b.text)}</li>`).join("")}</ul>` : ""}</section>`
+      : `<section><h2>${esc(s.heading)}</h2>${body}</section>`;
+  }).join("\n");
+}
+
+function linesHtml(input: RenderInput) {
+  const { doc, lines, workspace } = input;
+  const cur = doc.currency;
+  if (doc.kind === "tender") {
+    const fx = input.fxRate ?? 1;
+    const sum = tenderSum(lines.map((l) => ({ qty: Number(l.qty), unit_price: Number(l.unit_price), unit_price_usd: Number(l.unit_price_usd) })), fx);
+    let lastSection: string | null = null;
+    const rows = lines.map((l) => {
+      const sec = l.section && l.section !== lastSection ? `<tr class="sec"><td colspan="8">${esc(l.section)}</td></tr>` : "";
+      lastSection = l.section;
+      return `${sec}<tr><td>${esc(l.ref_no)}</td><td>${esc(l.description)}</td><td>${esc(l.unit)}</td><td class="num">${Number(l.qty).toLocaleString()}</td>
+        <td class="num">${l.unit_price_usd ? fmt(l.unit_price_usd, "USD") : "—"}</td><td class="num">${fmt(l.unit_price, "NGN")}</td>
+        <td class="num">${l.unit_price_usd ? fmt(l.unit_price_usd * l.qty, "USD") : "—"}</td><td class="num">${fmt(l.unit_price * l.qty, "NGN")}</td></tr>`;
+    }).join("");
+    return `<h2>Priced bill of quantities</h2><table><thead><tr><th>No.</th><th>Description</th><th>Unit</th><th class="num">Qty</th><th class="num">Rate USD</th><th class="num">Rate NGN</th><th class="num">Amount USD</th><th class="num">Amount NGN</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="totals"><tr><td>Total USD</td><td class="num">${fmt(sum.usd, "USD")}</td></tr><tr><td>Total NGN</td><td class="num">${fmt(sum.ngn, "NGN")}</td></tr>
+      <tr class="grand"><td>Tender sum (NGN equiv. at ₦${fx.toLocaleString()}/$)</td><td class="num">${fmt(sum.ngnEquivalent, "NGN")}</td></tr></table>`;
+  }
+  const t = computeTotals(lines.map((l) => ({ qty: Number(l.qty), unit_price: Number(l.unit_price), taxable: l.taxable })), { discountPct: Number(doc.discount_pct), vatRate: Number(workspace.vat_rate) });
+  const rows = lines.map((l) => `<tr><td>${esc(l.description)}${l.note ? `<div class="note">${esc(l.note)}</div>` : ""}</td><td class="num">${Number(l.qty).toLocaleString()} ${esc(l.unit)}</td><td class="num">${fmt(l.unit_price, cur)}</td><td class="num">${fmt(l.qty * l.unit_price, cur)}</td></tr>`).join("");
+  return `<table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Amount</th></tr></thead><tbody>${rows}</tbody></table>
+    <table class="totals"><tr><td>Subtotal</td><td class="num">${fmt(t.subtotal, cur)}</td></tr>
+    ${t.discount ? `<tr><td>Discount (${t.discountPct}%)</td><td class="num">−${fmt(t.discount, cur)}</td></tr>` : ""}
+    <tr><td>VAT ${t.vatRate}%</td><td class="num">${fmt(t.vat, cur)}</td></tr><tr class="grand"><td>Total</td><td class="num">${fmt(t.total, cur)}</td></tr></table>`;
+}
+
+function projectionHtml(p: Projection, cur: string) {
+  const row = (label: string, key: keyof Projection["years"][number], bold = false) =>
+    `<tr${bold ? ' style="font-weight:700"' : ""}><td>${label}</td>${p.years.map((y) => `<td class="num">${fmt(Number(y[key]), cur)}</td>`).join("")}</tr>`;
+  return `<h2>Profit and loss summary</h2><table><thead><tr><th>Line</th>${p.years.map((y) => `<th class="num">${y.year}</th>`).join("")}</tr></thead><tbody>
+    ${row("Revenue", "revenue")}${row("Cost of sales", "cogs")}${row("Gross profit", "grossProfit", true)}${row("Operating costs", "opex")}${row("Interest", "interest")}
+    ${row("Profit before tax", "profitBeforeTax", true)}${row("Tax", "tax")}${row("Net profit", "netProfit", true)}${row("Closing cash", "closingCash")}</tbody></table>
+    <p>Break-even month: <strong>${p.breakEvenMonth ?? "not reached in 36 months"}</strong>. Lowest cash point: <strong>${fmt(p.lowestCash, cur)}</strong>${p.lowestCashMonth ? ` (month ${p.lowestCashMonth})` : ""}.${p.loanPayment ? ` Monthly loan repayment: <strong>${fmt(p.loanPayment, cur)}</strong>.` : ""}</p>
+    <p style="font-size:9pt;color:#5B6070">Scenario: ${esc(p.scenario)}. Figures are calculated from the stated assumptions.</p>`;
+}
+
+export function renderDocumentHtml(input: RenderInput) {
+  const { doc, workspace, client } = input;
+  const brand = color(workspace.brand_color);
+  const t: Template = (["modern", "classic", "minimal", "bold"] as const).includes(doc.template) ? doc.template : "modern";
+  const sections = doc.content?.sections ?? [];
+  const isMoney = doc.kind === "quote" || doc.kind === "invoice";
+  const showBoq = doc.kind === "tender" && input.envelope === "commercial";
+  const kindTitle = doc.kind === "tender" && input.envelope === "commercial" ? "Commercial proposal" : KIND_TITLE[doc.kind] ?? "Document";
+
+  const body = [
+    sections.length && !showBoq ? sectionsHtml(sections, doc.kind === "pitch_deck") : "",
+    isMoney || showBoq ? linesHtml(input) : "",
+    input.projection && (doc.kind === "projection" || doc.kind === "business_plan") ? projectionHtml(input.projection, doc.currency) : "",
+    isMoney && doc.terms ? `<div class="terms"><strong>Terms</strong><br>${esc(doc.terms).replace(/\n/g, "<br>")}</div>` : "",
+    doc.kind === "proposal" || doc.kind === "quote" ? `<div class="sign"><div>Accepted for ${esc(client?.name ?? "the client")} — name, signature, date</div><div>For ${esc(workspace.name)}</div></div>` : "",
+  ].join("\n");
+
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(doc.title)}</title><style>${css(t, brand)}</style></head><body><div class="wrap">
+  <header class="top"><div>${workspace.logoUrl ? `<img src="${esc(workspace.logoUrl)}" alt="" style="max-height:44px;margin-bottom:6px"><br>` : ""}<div class="co">${esc(workspace.name)}</div></div>
+  <div class="meta"><div class="kind">${esc(kindTitle)}</div>${doc.number ? `<div>${esc(doc.number)}</div>` : ""}<div>${date(doc.issue_date)}</div>${doc.due_date && isMoney ? `<div>${doc.kind === "invoice" ? "Due" : "Valid until"} ${date(doc.due_date)}</div>` : ""}</div></header>
+  <h1 class="title">${esc(doc.title)}</h1>
+  ${client ? `<div class="for">Prepared for <strong>${esc(client.name)}</strong>${client.address ? ` · ${esc(client.address)}` : ""}</div>` : ""}
+  ${body}
+  <footer>${esc(workspace.name)} · ${esc(kindTitle)}${doc.number ? ` ${esc(doc.number)}` : ""}</footer>
+  </div></body></html>`;
+}
+
+/** Envelope guard: find anything that looks like a price in technical-envelope text. */
+export function findPrices(text: string) {
+  const re = /(?:₦|\$|NGN|USD|N(?=\d))\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|million|bn|billion))?|\b\d[\d,]{4,}(?:\.\d{2})?\s?(?:naira|dollars)\b/gi;
+  return [...text.matchAll(re)].map((m) => m[0]);
+}
+
+export function sectionsText(content: { sections?: Section[] } | null) {
+  return (content?.sections ?? []).flatMap((s) => [s.heading, ...s.paragraphs.map((p) => p.text), ...(s.bullets ?? []).map((b) => b.text)]).join("\n");
+}
+
+export function countGaps(content: { sections?: Section[] } | null) {
+  return (sectionsText(content).match(/\[needs info/gi) ?? []).length;
+}
