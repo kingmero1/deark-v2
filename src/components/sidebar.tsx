@@ -17,7 +17,7 @@ const NAV = [
 
 export function Sidebar({ workspace, workspaces, credits, user }: {
   workspace: { id: string; name: string }; workspaces: { id: string; name: string }[];
-  credits: { used: number; total: number; plan: string }; user: { name: string | null; email: string };
+  credits: { used: number; total: number; plan: string; once?: boolean }; user: { name: string | null; email: string };
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -62,9 +62,10 @@ export function Sidebar({ workspace, workspaces, credits, user }: {
 
         <div className="mt-auto flex flex-col gap-3">
           <div className="flex flex-col gap-2 rounded-2xl bg-white/[0.07] p-3.5">
-            <div className="text-sm font-semibold">AI credits this month</div>
+            <div className="text-sm font-semibold">{credits.once ? "Free AI credits" : "AI credits this month"}</div>
             <div className="h-1.5 rounded-full bg-white/15"><div className="h-1.5 rounded-full bg-[#4da3ff]" style={{ width: `${pct}%` }} /></div>
             <div className="text-[13px] text-white/65">{credits.used} of {credits.total} used · {credits.plan} plan</div>
+            <Link href="/settings/plan" className="text-[13px] font-semibold text-[#7fbcff] hover:text-white">{credits.plan === "Business" ? "View plan" : "Upgrade plan"} →</Link>
           </div>
           <div className="flex flex-col gap-2 rounded-2xl border border-white/10 p-3">
             <div className="flex items-center gap-3">

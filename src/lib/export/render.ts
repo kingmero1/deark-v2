@@ -14,7 +14,7 @@ export type RenderInput = {
     kind: string; title: string; number: string | null; issue_date: string | null; due_date: string | null; currency: string;
     discount_pct: number; terms: string | null; template: Template; content: { sections?: Section[] } | null;
   };
-  workspace: { name: string; brand_color: string; vat_rate: number; tax_label?: string; logoUrl?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null };
+  workspace: { name: string; brand_color: string; vat_rate: number; tax_label?: string; logoUrl?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null; watermark?: boolean };
   client: { name: string; address: string | null; email: string | null } | null;
   lines: { section: string | null; ref_no: string | null; description: string; note: string | null; unit: string; qty: number; unit_price: number; unit_price_usd: number; taxable: boolean }[];
   projection?: Projection | null;
@@ -155,6 +155,7 @@ export function renderDocumentHtml(input: RenderInput) {
   ${client ? `<div class="for">Prepared for <strong>${esc(client.name)}</strong>${client.address ? ` · ${esc(client.address)}` : ""}</div>` : ""}
   ${body}
   <footer>${esc(workspace.name)}${contact ? ` · ${esc(contact)}` : ""} · ${esc(kindTitle)}${doc.number ? ` ${esc(doc.number)}` : ""}</footer>
+  ${workspace.watermark ? `<div class="made-with" style="margin-top:10px;text-align:center;font-size:8pt;color:#8a93a6">Made with <strong style="color:#011D4D">DEARK AI</strong> · deark.ai</div>` : ""}
   </div></body></html>`;
 }
 

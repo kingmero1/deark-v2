@@ -1,5 +1,6 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { NewDocumentForm } from "./new-form";
+import { effectivePlan } from "@/lib/plans";
 
 export const metadata = { title: "New document" };
 
@@ -18,7 +19,7 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
         <h1 className="page-title">New document</h1>
         <p className="mt-1 text-[17px] text-muted">Pick a type and answer a few questions. Drafts are built from your {facts ?? 0} confirmed business facts.</p>
       </header>
-      <NewDocumentForm initialKind={kind ?? "proposal"} clientId={client} clients={clients ?? []} catalog={(catalog ?? []).map((c) => ({ ...c, price: Number(c.price) }))} projections={projections ?? []} currency={ws.currency} factCount={facts ?? 0} />
+      <NewDocumentForm initialKind={kind ?? "proposal"} clientId={client} clients={clients ?? []} catalog={(catalog ?? []).map((c) => ({ ...c, price: Number(c.price) }))} projections={projections ?? []} currency={ws.currency} factCount={facts ?? 0} allowedKinds={effectivePlan(ws.plan, ws.monthly_ai_credits).kinds} />
     </div>
   );
 }

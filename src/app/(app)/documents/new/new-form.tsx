@@ -12,6 +12,7 @@ const TYPES = [
 type Props = {
   initialKind: string; clientId?: string; clients: { id: string; name: string }[]; currency: string; factCount: number;
   catalog: { id: string; name: string; price: number; unit: string }[]; projections: { id: string; title: string }[];
+  allowedKinds: string[];
 };
 
 function Submit({ kind }: { kind: string }) {
@@ -21,7 +22,7 @@ function Submit({ kind }: { kind: string }) {
 }
 
 export function NewDocumentForm(p: Props) {
-  const [kind, setKind] = useState(TYPES.some(([k]) => k === p.initialKind) ? p.initialKind : "proposal");
+  const [kind, setKind] = useState(TYPES.some(([k]) => k === p.initialKind) && p.allowedKinds.includes(p.initialKind) ? p.initialKind : "proposal");
   const [need, setNeed] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [budget, setBudget] = useState("");
@@ -39,9 +40,14 @@ export function NewDocumentForm(p: Props) {
     <form action={createDocument} className="flex flex-col gap-5">
       <input type="hidden" name="kind" value={kind} />
       <div role="radiogroup" aria-label="Document type" className="flex flex-wrap gap-2.5">
-        {TYPES.map(([k, l]) => (
+        {TYPES.map(([k, l]) => p.allowedKinds.includes(k) ? (
           <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}
             className={`btn ${kind === k ? "border-2 border-brand bg-brand-soft text-brand-ink" : "border border-line bg-white text-ink-2"}`}>{l}</button>
+        ) : (
+          <Link key={k} href={`/settings/plan?need=${k}`} className="btn border border-dashed border-line bg-white text-muted" title={`${l}s are on the Pro plan`}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+            {l} <span className="pill bg-brand-soft py-0.5 text-[11px] text-brand-ink">Pro</span>
+          </Link>
         ))}
       </div>
 

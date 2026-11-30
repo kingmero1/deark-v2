@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Logo } from "@/components/logo";
 import { HeroShowcase } from "@/components/hero-showcase";
+import { PricingCards } from "@/components/pricing-cards";
 
 const STEPS = [
   ["Teach it your business", "Upload your company profile and past work. You confirm every fact the AI is allowed to use."],
@@ -23,7 +24,10 @@ export default async function Home() {
         <div className="relative mx-auto flex max-w-6xl flex-col px-5 pb-16 pt-6 md:pb-24">
           <header className="flex items-center justify-between">
             <Logo white height={34} />
-            <Link href="/login" className="btn border border-white/30 text-white hover:bg-white/10">Sign in</Link>
+            <nav className="flex items-center gap-1">
+              <Link href="#pricing" className="btn text-white/85 hover:bg-white/10 hover:text-white">Pricing</Link>
+              <Link href="/login" className="btn border border-white/30 text-white hover:bg-white/10">Sign in</Link>
+            </nav>
           </header>
 
           <div className="mt-14 grid items-center gap-12 md:mt-20 lg:grid-cols-[1.1fr_1fr]">
@@ -63,9 +67,19 @@ export default async function Home() {
         </ol>
       </section>
 
+      <section id="pricing" className="scroll-mt-6 border-t border-line bg-white" aria-labelledby="pricing-h">
+        <div className="mx-auto flex max-w-6xl flex-col gap-8 px-5 py-14 md:py-20">
+          <div className="text-center">
+            <h2 id="pricing-h" className="font-display text-2xl font-extrabold tracking-tight md:text-3xl">Simple pricing</h2>
+            <p className="mt-2 text-muted">Start free. Upgrade when DEARK AI is winning you jobs. <Link href="/pricing" className="font-semibold text-brand">Compare plans →</Link></p>
+          </div>
+          <PricingCards />
+        </div>
+      </section>
+
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted">
-          <Logo height={24} /><span>© {new Date().getFullYear()} DEARK AI</span>
+          <Logo height={24} /><span><Link href="/pricing" className="hover:text-brand">Pricing</Link> · © {new Date().getFullYear()} DEARK AI</span>
         </div>
       </footer>
     </div>

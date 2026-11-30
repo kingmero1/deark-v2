@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireWorkspace } from "@/lib/workspace";
+import { creditStatus } from "@/lib/credits";
 import { shortDate } from "@/lib/format";
 import { StatusPill } from "@/components/status";
 
@@ -14,10 +15,9 @@ const usd = (n: number) => `$${n.toLocaleString("en", { minimumFractionDigits: 2
 export default async function UsagePage() {
   const { supabase, ws } = await requireWorkspace();
   const monthStart = new Date(); monthStart.setUTCDate(1); monthStart.setUTCHours(0, 0, 0, 0);
-  const month = monthStart.toISOString().slice(0, 10);
-  const [{ data: jobs }, { data: use }, { data: recent }] = await Promise.all([
+  const credits = await creditStatus(supabase, ws);
+  const [{ data: jobs }, { data: recent }] = await Promise.all([
     supabase.from("ai_jobs").select("kind, status, tokens_in, tokens_out, cost_usd, latency_ms").eq("workspace_id", ws.id).gte("created_at", monthStart.toISOString()).limit(5000),
-    supabase.from("usage").select("ai_credits_used").eq("workspace_id", ws.id).eq("month", month).maybeSingle(),
     supabase.from("ai_jobs").select("id, kind, status, cost_usd, latency_ms, error, message, created_at, document_id").eq("workspace_id", ws.id).order("created_at", { ascending: false }).limit(25),
   ]);
   const all = jobs ?? [];
@@ -39,7 +39,7 @@ export default async function UsagePage() {
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="card p-4"><div className="text-sm text-muted">AI credits used</div><div className="font-display text-xl font-extrabold md:text-2xl">{use?.ai_credits_used ?? 0} / {ws.monthly_ai_credits}</div></div>
+        <div className="card p-4"><div className="text-sm text-muted">AI credits used{credits.plan.creditsPeriod === "once" ? " (one-time)" : ""}</div><div className="font-display text-xl font-extrabold md:text-2xl">{credits.used} / {credits.total}</div></div>
         <div className="card p-4"><div className="text-sm text-muted">AI tasks run</div><div className="font-display text-xl font-extrabold md:text-2xl">{all.length}</div></div>
         <div className="card p-4"><div className="text-sm text-muted">Estimated AI cost</div><div className="font-display text-xl font-extrabold md:text-2xl">{usd(totalCost)}</div></div>
         <div className="card p-4"><div className="text-sm text-muted">Failed tasks</div><div className={`font-display text-xl font-extrabold md:text-2xl ${failed ? "text-bad" : ""}`}>{failed}</div></div>

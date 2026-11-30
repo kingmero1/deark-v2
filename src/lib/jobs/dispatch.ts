@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { supabaseAdmin } from "../supabase/admin";
 import { inngest } from "@/inngest/client";
 import { runJob, type JobKind } from "./index";
+import { creditStatus, currentMonth } from "../credits";
 
 /** A job the user can't start right now; the message is safe to show them. */
 export class JobRefused extends Error {}
@@ -24,18 +25,21 @@ export async function checkRate(workspaceId: string, userId: string) {
   if ((active ?? 0) >= MAX_ACTIVE_PER_WORKSPACE) throw new RateLimited("A few AI tasks are already running for this workspace. Try again when one finishes.");
 }
 
-/** Charge credits for the current month; throws CreditsExhausted when the plan's allowance is used up. */
+/** Charge credits; throws CreditsExhausted when the plan's allowance is used up. */
 export async function chargeCredits(workspaceId: string, cost: number) {
   if (cost <= 0) return;
   const db = supabaseAdmin();
-  const month = new Date().toISOString().slice(0, 8) + "01";
-  const [{ data: ws }, { data: use }] = await Promise.all([
-    db.from("workspaces").select("monthly_ai_credits").eq("id", workspaceId).single(),
-    db.from("usage").select("ai_credits_used").eq("workspace_id", workspaceId).eq("month", month).maybeSingle(),
-  ]);
-  const used = use?.ai_credits_used ?? 0;
-  if (used + cost > (ws?.monthly_ai_credits ?? 0)) throw new CreditsExhausted("This workspace has used all its AI credits for the month.");
-  await db.from("usage").upsert({ workspace_id: workspaceId, month, ai_credits_used: used + cost });
+  const { data: ws } = await db.from("workspaces").select("id, plan, monthly_ai_credits").eq("id", workspaceId).single();
+  if (!ws) throw new JobRefused("Workspace not found.");
+  const status = await creditStatus(db, ws);
+  if (status.used + cost > status.total) {
+    throw new CreditsExhausted(status.plan.creditsPeriod === "once"
+      ? "You've used your free AI credits. Upgrade to keep drafting — see Settings → Plan."
+      : "This workspace has used all its AI credits for the month. Upgrade for more — see Settings → Plan.");
+  }
+  const month = currentMonth();
+  const { data: use } = await db.from("usage").select("ai_credits_used").eq("workspace_id", workspaceId).eq("month", month).maybeSingle();
+  await db.from("usage").upsert({ workspace_id: workspaceId, month, ai_credits_used: (use?.ai_credits_used ?? 0) + cost });
 }
 
 const CREDIT_COST: Record<JobKind, number> = { extract_facts: 1, draft_document: 1, extract_requirements: 2, import_boq: 0 };

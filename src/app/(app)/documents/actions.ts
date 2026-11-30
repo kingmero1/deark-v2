@@ -12,6 +12,7 @@ import { aiObject } from "@/lib/ai/run";
 import { GROUNDING_RULES, escapeTags, factsBlock } from "@/lib/ai/prompts";
 import { allowedNumbers, verifyParagraph } from "@/lib/ai/verify";
 import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
+import { effectivePlan } from "@/lib/plans";
 
 const KINDS = ["proposal", "quote", "invoice", "projection", "business_plan", "pitch_deck", "tender"] as const;
 type Kind = (typeof KINDS)[number];
@@ -23,6 +24,7 @@ export async function createDocument(form: FormData) {
   const { supabase, ws, user } = await editorContext();
   const kind = str(form.get("kind")) as Kind;
   if (!KINDS.includes(kind)) throw new Error("Unknown document type");
+  if (!effectivePlan(ws.plan, ws.monthly_ai_credits).kinds.includes(kind)) redirect(`/settings/plan?need=${kind}`);
   const clientId = str(form.get("client_id")) || null;
   const catalogItemIds = form.getAll("catalog").map(String).filter(Boolean);
   const brief = Object.fromEntries(Object.entries({

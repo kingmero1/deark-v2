@@ -89,3 +89,13 @@ Off until a DSN is set. Create a Next.js project at sentry.io, then set `SENTRY_
 - `AI_JOBS_PER_USER_PER_10_MIN` (default 20)
 - `AI_MAX_ACTIVE_JOBS_PER_WORKSPACE` (default 4)
 - Monthly credits per workspace: `workspaces.monthly_ai_credits` (default 50)
+
+## Plans and pricing
+
+Plans live in `src/lib/plans.ts` (Free $0 · Plus $19 · Pro $49 · Business $99; yearly = 10× monthly).
+- **Credits:** Free gets 5 one-time credits; paid plans reset on the 1st of each month. One credit = one draft or one file read (tender packs: 2).
+- **Features:** Free and Plus include proposals, quotes and invoices. Pro and Business add tenders, projections, business plans and pitch decks. Free exports carry a small "Made with DEARK AI" line.
+- **Seats:** 1 / 1 / 3 / 10, enforced in the database.
+- **Changing a plan:** only the server can change `plan` and `monthly_ai_credits` (a trigger blocks users). Until payments are live, change it with SQL, e.g.
+  `update workspaces set plan = 'pro', monthly_ai_credits = 75 where id = '…';`
+- **Beta:** `BETA_ALL_ACCESS=true` opens every feature for everyone.
