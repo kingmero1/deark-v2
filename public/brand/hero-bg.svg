@@ -1,8 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMid slice">
   <defs>
-    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
-      <path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
-    </pattern>
     <radialGradient id="glow" cx="78%" cy="35%" r="55%">
       <stop offset="0" stop-color="#0171FE" stop-opacity="0.45"/>
       <stop offset="1" stop-color="#0171FE" stop-opacity="0"/>
@@ -13,7 +10,6 @@
     </linearGradient>
     <mask id="right"><rect width="1600" height="900" fill="url(#fade)"/></mask>
   </defs>
-  <rect width="1600" height="900" fill="url(#grid)"/>
   <rect width="1600" height="900" fill="url(#glow)"/>
   <g mask="url(#right)" fill="none" stroke-linecap="square">
     <!-- The logo's D, echoed as nested outlines -->

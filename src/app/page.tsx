@@ -43,19 +43,19 @@ export default async function Home() {
               </ul>
             </div>
 
-            {/* Product glimpse: a draft with a source note and a flagged gap */}
+            {/* Product glimpse: a tender's technical envelope with compliance, a source note and a flagged gap */}
             <div aria-hidden="true" className="hidden rotate-[1.5deg] rounded-2xl bg-white p-6 text-ink shadow-[0_30px_80px_rgba(0,0,0,.35)] lg:block">
-              <div className="mb-4 flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-widest text-brand">Proposal · Solution</span>
-                <span className="pill bg-money-soft text-money-ink">9 claims sourced</span>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <span className="text-xs font-bold uppercase tracking-widest text-brand">Tender · Technical envelope</span>
+                <span className="pill bg-money-soft text-money-ink">41 of 46 requirements met</span>
               </div>
-              <div className="font-serif text-[22px] font-bold leading-snug">A 20 kWp hybrid system that keeps the cold room on, day and night</div>
+              <div className="font-serif text-[22px] font-bold leading-snug">Methodology for pipeline inspection and repair, Delta field — 3 years</div>
               <p className="mt-3 font-serif leading-relaxed text-ink-2">
-                The generator stays as backup and starts only below 20% battery, cutting diesel use by <mark className="needs-info">[needs info: monthly diesel]</mark>.
+                A six-person crew supports each in-line inspection run, followed by clamp and sleeve repairs on every defect flagged. Our safety record for the last three years: <mark className="needs-info">[needs info: LTI figures]</mark>.
               </p>
-              <div className="mt-4 rounded-xl bg-canvas p-3 text-sm text-muted">Source: “Installed a 40 kWp hybrid system for a 60-bed hotel, 2024” — your profile</div>
+              <div className="mt-4 rounded-xl bg-canvas p-3 text-sm text-muted">Source: “Rehabilitated 40 km of pipeline coating for an operator, 2024” — your profile</div>
               <div className="mt-4 flex items-center justify-between rounded-xl bg-brand-ink px-4 py-3 text-white">
-                <span className="text-sm text-white/75">Quote total incl. tax</span><span className="font-display text-xl font-extrabold">12,371,422</span>
+                <span className="text-sm text-white/75">Envelope check</span><span className="text-sm font-semibold text-[#6ee7b7]">✓ No prices in technical envelope</span>
               </div>
             </div>
           </div>
