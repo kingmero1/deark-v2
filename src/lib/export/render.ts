@@ -4,6 +4,7 @@
  */
 import { computeTotals, tenderSum } from "../calc/totals";
 import { money } from "../format";
+import { cleanSection } from "../ai/cleanup";
 import type { Projection } from "../calc/projection";
 
 export type Template = "modern" | "classic" | "minimal" | "bold";
@@ -13,7 +14,7 @@ export type RenderInput = {
     kind: string; title: string; number: string | null; issue_date: string | null; due_date: string | null; currency: string;
     discount_pct: number; terms: string | null; template: Template; content: { sections?: Section[] } | null;
   };
-  workspace: { name: string; brand_color: string; vat_rate: number; tax_label?: string; logoUrl?: string | null };
+  workspace: { name: string; brand_color: string; vat_rate: number; tax_label?: string; logoUrl?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null };
   client: { name: string; address: string | null; email: string | null } | null;
   lines: { section: string | null; ref_no: string | null; description: string; note: string | null; unit: string; qty: number; unit_price: number; unit_price_usd: number; taxable: boolean }[];
   projection?: Projection | null;
@@ -51,6 +52,7 @@ function css(t: Template, brand: string) {
     ${t === "modern" ? `background: ${brand}; color: #fff; border-radius: 4px;` : t === "bold" ? `background: ${brand}; color: #fff; padding-top: 60px; padding-bottom: 40px;` : t === "classic" ? `border-bottom: 2px solid ${brand};` : "border-bottom: 1px solid #E3E6EE;"} }
   header.top .co { font-family: Manrope, Inter, sans-serif; font-weight: 800; font-size: ${t === "bold" ? "22pt" : "15pt"}; letter-spacing: -0.01em; }
   header.top .meta { text-align: right; font-size: 9.5pt; opacity: .9; }
+  header.top .contact { font-size: 9pt; opacity: .85; margin-top: 4px; max-width: 360px; }
   header.top .kind { font-weight: 700; font-size: 13pt; letter-spacing: .04em; text-transform: uppercase; }
   .title { font-size: ${t === "bold" ? "26pt" : "20pt"}; margin: 28px 0 6px; ${t === "minimal" ? "font-weight: 600;" : ""} }
   .for { color: #5B6070; margin-bottom: 24px; }
@@ -132,7 +134,7 @@ export function renderDocumentHtml(input: RenderInput) {
   const { doc, workspace, client } = input;
   const brand = color(workspace.brand_color);
   const t: Template = (["modern", "classic", "minimal", "bold"] as const).includes(doc.template) ? doc.template : "modern";
-  const sections = doc.content?.sections ?? [];
+  const sections = (doc.content?.sections ?? []).map((s) => cleanSection(s));
   const isMoney = doc.kind === "quote" || doc.kind === "invoice";
   const showBoq = doc.kind === "tender" && input.envelope === "commercial";
   const kindTitle = doc.kind === "tender" && input.envelope === "commercial" ? "Commercial proposal" : KIND_TITLE[doc.kind] ?? "Document";
@@ -145,13 +147,14 @@ export function renderDocumentHtml(input: RenderInput) {
     doc.kind === "proposal" || doc.kind === "quote" ? `<div class="sign"><div>Accepted for ${esc(client?.name ?? "the client")} — name, signature, date</div><div>For ${esc(workspace.name)}</div></div>` : "",
   ].join("\n");
 
+  const contact = [workspace.address, workspace.phone, workspace.email, workspace.website].filter(Boolean).join(" · ");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(doc.title)}</title><style>${css(t, brand)}</style></head><body><div class="wrap">
-  <header class="top"><div>${workspace.logoUrl ? `<img src="${esc(workspace.logoUrl)}" alt="" style="max-height:44px;margin-bottom:6px"><br>` : ""}<div class="co">${esc(workspace.name)}</div></div>
+  <header class="top"><div>${workspace.logoUrl ? `<img src="${esc(workspace.logoUrl)}" alt="" style="max-height:44px;margin-bottom:6px"><br>` : ""}<div class="co">${esc(workspace.name)}</div>${contact ? `<div class="contact">${esc(contact)}</div>` : ""}</div>
   <div class="meta"><div class="kind">${esc(kindTitle)}</div>${doc.number ? `<div>${esc(doc.number)}</div>` : ""}<div>${date(doc.issue_date)}</div>${doc.due_date && isMoney ? `<div>${doc.kind === "invoice" ? "Due" : "Valid until"} ${date(doc.due_date)}</div>` : ""}</div></header>
   <h1 class="title">${esc(doc.title)}</h1>
   ${client ? `<div class="for">Prepared for <strong>${esc(client.name)}</strong>${client.address ? ` · ${esc(client.address)}` : ""}</div>` : ""}
   ${body}
-  <footer>${esc(workspace.name)} · ${esc(kindTitle)}${doc.number ? ` ${esc(doc.number)}` : ""}</footer>
+  <footer>${esc(workspace.name)}${contact ? ` · ${esc(contact)}` : ""} · ${esc(kindTitle)}${doc.number ? ` ${esc(doc.number)}` : ""}</footer>
   </div></body></html>`;
 }
 

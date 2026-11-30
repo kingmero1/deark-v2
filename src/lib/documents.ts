@@ -8,7 +8,7 @@ export async function loadRenderInput(db: SupabaseClient, workspaceId: string, d
   const { data: doc } = await db.from("documents").select("*").eq("id", docId).eq("workspace_id", workspaceId).maybeSingle();
   if (!doc) return null;
   const [{ data: ws }, { data: lines }, client, fm, tender] = await Promise.all([
-    db.from("workspaces").select("name, brand_color, vat_rate, tax_label, logo_path").eq("id", workspaceId).single(),
+    db.from("workspaces").select("name, brand_color, vat_rate, tax_label, logo_path, address, phone, email, website").eq("id", workspaceId).single(),
     db.from("line_items").select("*").eq("document_id", docId).eq("workspace_id", workspaceId).order("position"),
     doc.client_id ? db.from("clients").select("name, address, email").eq("id", doc.client_id).eq("workspace_id", workspaceId).maybeSingle() : Promise.resolve({ data: null }),
     doc.kind === "projection" ? db.from("financial_models").select("*").eq("document_id", docId).maybeSingle()
@@ -18,7 +18,7 @@ export async function loadRenderInput(db: SupabaseClient, workspaceId: string, d
   ]);
   return {
     doc: { ...doc, discount_pct: Number(doc.discount_pct) },
-    workspace: { name: ws?.name ?? "", brand_color: ws?.brand_color ?? "#011D4D", vat_rate: Number(ws?.vat_rate ?? 0), tax_label: ws?.tax_label ?? "Tax" },
+    workspace: { name: ws?.name ?? "", brand_color: ws?.brand_color ?? "#011D4D", vat_rate: Number(ws?.vat_rate ?? 0), tax_label: ws?.tax_label ?? "Tax", address: ws?.address, phone: ws?.phone, email: ws?.email, website: ws?.website },
     client: client.data,
     lines: (lines ?? []).map((l) => ({ ...l, qty: Number(l.qty), unit_price: Number(l.unit_price), unit_price_usd: Number(l.unit_price_usd) })),
     projection: fm.data ? runProjection(fm.data.assumptions as Assumptions, fm.data.scenario as Scenario) : null,

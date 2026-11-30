@@ -31,3 +31,20 @@ describe("renderDocumentHtml", () => {
     expect(countGaps(content)).toBe(1);
   });
 });
+
+describe("rendering an older draft with repeated headings", () => {
+  it("removes the repeated heading from the Diesel proposal example", () => {
+    const content = { sections: [
+      { id: "need", heading: "Understanding of your need", paragraphs: [{ text: "Understanding of your need Nadyz Energy Limited operates an exploration and production platform." }] },
+      { id: "scope", heading: "Scope and deliverables", paragraphs: [{ text: "Scope and deliverables" }], bullets: [{ text: "Collect diesel from the storage facility." }] },
+    ] };
+    const html = renderDocumentHtml({
+      workspace: { name: "Onepet Solutions Limited", brand_color: "#011D4D", vat_rate: 7.5, tax_label: "VAT", email: "bids@onepet.example" },
+      client: { name: "Nadyz Energy Limited", address: null, email: null }, lines: [],
+      doc: { kind: "proposal", title: "Diesel supply", number: "PR-0001", issue_date: null, due_date: null, currency: "NGN", discount_pct: 0, terms: null, template: "modern", content },
+    });
+    expect(html).toContain("<p>Nadyz Energy Limited operates");
+    expect(html.match(/Scope and deliverables/g)).toHaveLength(1);
+    expect(html).toContain("bids@onepet.example");
+  });
+});

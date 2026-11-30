@@ -3,13 +3,13 @@ export type SectionPlan = { id: string; heading: string; guidance: string };
 
 export const PROPOSAL_SECTIONS: SectionPlan[] = [
   { id: "summary", heading: "Executive summary", guidance: "One short paragraph: the client's problem, what we propose, the main outcome." },
-  { id: "need", heading: "Understanding of your need", guidance: "Restate the client's situation and requirements from the brief." },
+  { id: "need", heading: "Understanding of your need", guidance: "Show you understand the client's situation: their operations, constraints and what success looks like for them. Add detail beyond the summary; do not repeat it." },
   { id: "solution", heading: "Proposed solution", guidance: "What we will deliver, using the selected services from the price list." },
-  { id: "scope", heading: "Scope and deliverables", guidance: "A list of deliverables; what is included and excluded only if stated in the brief." },
-  { id: "timeline", heading: "Timeline", guidance: "Phases and durations ONLY if given in the brief; otherwise a gap." },
+  { id: "scope", heading: "Scope and deliverables", guidance: "Bullets of concrete deliverables. Add exclusions only if stated. No introduction sentence that repeats the heading." },
+  { id: "timeline", heading: "Timeline", guidance: "Phases and durations ONLY if given. If none are given, write one sentence saying the schedule will be confirmed with the client on acceptance, and list the missing schedule in gaps (no [needs info] tag in the text)." },
   { id: "why", heading: "Why us", guidance: "Relevant past projects, clients and certifications from the facts. No generic claims." },
-  { id: "pricing", heading: "Pricing and terms", guidance: "Refer to the attached quotation for figures; payment terms from facts." },
-  { id: "next", heading: "Next steps", guidance: "How the client accepts and what happens next." },
+  { id: "pricing", heading: "Pricing and terms", guidance: "Say pricing is set out in the accompanying quotation (do not add a gap for the quotation itself). State payment terms only if they are in the facts; otherwise one [needs info: payment terms] tag." },
+  { id: "next", heading: "Next steps", guidance: "How to accept: reply to this proposal or accept online using the link it was sent with; use the company's contact details if provided. Then what happens after acceptance. No gaps for contact details or acceptance." },
 ];
 
 export const PLAN_SECTIONS = (audience: string): SectionPlan[] => [

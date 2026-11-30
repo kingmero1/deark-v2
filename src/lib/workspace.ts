@@ -6,6 +6,7 @@ import { supabaseServer } from "./supabase/server";
 export type Workspace = {
   id: string; name: string; currency: string; vat_rate: number; tax_label: string; brand_color: string;
   logo_path: string | null; plan: string; monthly_ai_credits: number; country: string;
+  address: string | null; phone: string | null; email: string | null; website: string | null;
 };
 
 /** Signed-in user + their current workspace. Redirects when either is missing. */
@@ -16,7 +17,7 @@ export async function requireWorkspace() {
 
   const { data: rows } = await supabase
     .from("members")
-    .select("role, workspaces(id, name, currency, vat_rate, tax_label, brand_color, logo_path, plan, monthly_ai_credits, country)")
+    .select("role, workspaces(id, name, currency, vat_rate, tax_label, brand_color, logo_path, plan, monthly_ai_credits, country, address, phone, email, website)")
     .eq("user_id", auth.user.id);
   const list = (rows ?? []).flatMap((r) =>
     r.workspaces ? [{ role: r.role as string, ws: r.workspaces as unknown as Workspace }] : [],

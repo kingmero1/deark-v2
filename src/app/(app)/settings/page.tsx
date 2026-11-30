@@ -14,6 +14,8 @@ async function save(form: FormData) {
   await supabase.from("workspaces").update({
     name: String(form.get("name")).trim(), vat_rate: Number(form.get("tax_rate") || 0), country: String(form.get("country") || "XX").slice(0, 2),
     tax_label: String(form.get("tax_label") || "Tax").slice(0, 30), ...(/^[A-Z]{3}$/.test(currency) ? { currency } : {}),
+    address: String(form.get("address") || "").trim().slice(0, 300) || null, phone: String(form.get("phone") || "").trim().slice(0, 40) || null,
+    email: String(form.get("email") || "").trim().slice(0, 200) || null, website: String(form.get("website") || "").trim().slice(0, 200) || null,
     brand_color: /^#[0-9a-f]{6}$/i.test(color) ? color : "#011D4D",
   }).eq("id", ws.id);
   revalidatePath("/", "layout");
@@ -26,6 +28,13 @@ export default async function SettingsPage() {
       <h1 className="page-title">Brand &amp; settings</h1>
       <form action={save} className="card flex flex-col gap-4 p-6">
         <label className="label">Business name<input name="name" defaultValue={ws.name} className="input" required disabled={role !== "owner"} /></label>
+        <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2" disabled={role !== "owner"}>
+          <legend className="mb-2 text-[15px] font-semibold">Contact details <span className="hint">Shown on your documents and used in “Next steps”</span></legend>
+          <label className="label sm:col-span-2">Address<input name="address" defaultValue={ws.address ?? ""} maxLength={300} className="input" /></label>
+          <label className="label">Phone<input name="phone" defaultValue={ws.phone ?? ""} maxLength={40} className="input" /></label>
+          <label className="label">Email<input name="email" type="email" defaultValue={ws.email ?? ""} maxLength={200} className="input" /></label>
+          <label className="label sm:col-span-2">Website<input name="website" defaultValue={ws.website ?? ""} maxLength={200} className="input" placeholder="www.example.com" /></label>
+        </fieldset>
         <CountryFields country={ws.country} currency={ws.currency} taxLabel={ws.tax_label} taxRate={Number(ws.vat_rate)} disabled={role !== "owner"} />
         <p className="hint">Changing the currency affects new documents only.</p>
         <label className="label max-w-xs">Brand colour <span className="hint">Used in your PDF templates</span><input name="brand_color" type="color" defaultValue={ws.brand_color} className="input p-1" disabled={role !== "owner"} /></label>

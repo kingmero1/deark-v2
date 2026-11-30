@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { reviseSection, saveContent } from "@/app/(app)/documents/actions";
+import { cleanSection } from "@/lib/ai/cleanup";
 
 type Para = { text: string; sources: string[] };
 export type Section = { id: string; heading: string; paragraphs: Para[]; bullets: Para[]; gaps: string[] };
@@ -13,7 +14,7 @@ function Highlighted({ text }: { text: string }) {
 export function ContentEditor({ docId, initial, readOnly, serif = true, factNames }: {
   docId: string; initial: Section[]; readOnly?: boolean; serif?: boolean; factNames: Record<string, string>;
 }) {
-  const [sections, setSections] = useState<Section[]>(initial.map((s) => ({ ...s, bullets: s.bullets ?? [], gaps: s.gaps ?? [] })));
+  const [sections, setSections] = useState<Section[]>(initial.map((s) => cleanSection({ ...s, bullets: s.bullets ?? [], gaps: s.gaps ?? [] })));
   const [editing, setEditing] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);

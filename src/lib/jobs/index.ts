@@ -6,6 +6,7 @@ import { supabaseAdmin } from "../supabase/admin";
 import { aiObject, embedBatch, embedOne } from "../ai/run";
 import { GROUNDING_RULES, escapeTags, factsBlock } from "../ai/prompts";
 import { allowedNumbers, verifyParagraph } from "../ai/verify";
+import { cleanSection } from "../ai/cleanup";
 import { parseFile, cellText } from "./parse";
 import { batchPages, joinPages, splitSavedPages } from "./pages";
 import { DECK_SLIDES, PLAN_SECTIONS, PROPOSAL_SECTIONS, TENDER_TECH_SECTIONS, type SectionPlan } from "./templates";
@@ -206,7 +207,7 @@ async function draftContext(db: Db, { workspaceId, documentId }: JobPayload) {
     : PROPOSAL_SECTIONS;
 
   const context = [
-    `<company country="${escapeTags(ws?.country ?? "")}" currency="${escapeTags(ws?.currency ?? "")}">${escapeTags(ws?.name ?? "")}</company>`,
+    `<company country="${escapeTags(ws?.country ?? "")}" currency="${escapeTags(ws?.currency ?? "")}">${escapeTags([ws?.name, ws?.address, ws?.phone, ws?.email, ws?.website].filter(Boolean).join(" · "))}</company>`,
     client ? `<client>${escapeTags(`${client.name}${client.industry ? `, ${client.industry}` : ""}${client.address ? `, ${client.address}` : ""}`)}</client>` : "",
     `<brief id="BRIEF">${escapeTags(JSON.stringify(brief, null, 1))}</brief>`,
     factsBlock(shortFacts),
@@ -235,10 +236,15 @@ async function draftSection(db: Db, payload: JobPayload, part: number, parts: nu
   const s = plan[part];
   if (!s) return;
   await progress(db, jobId, 10 + Math.round((part / parts) * 85), `Writing ${s.heading}`);
+  // What earlier sections said, so this one adds something new instead of repeating them.
+  const { data: soFar } = await db.from("documents").select("content").eq("id", doc.id).single();
+  const earlier = ((soFar?.content as { sections?: DocSection[] })?.sections ?? [])
+    .filter((x) => plan.findIndex((p) => p.id === x.id) < part)
+    .map((x) => `## ${x.heading}\n${[...x.paragraphs, ...x.bullets].map((p) => p.text).join(" ").slice(0, 600)}`).join("\n");
   const { output } = await aiObject({
     task: "draft", schema: SectionSchema, jobId,
     system: GROUNDING_RULES + extraRules + tone,
-    prompt: `${context}\n\nWrite the section "${s.heading}" of a ${doc.kind.replace("_", " ")} titled "${escapeTags(doc.title)}".\nGuidance: ${s.guidance}\nKeep it concise: at most 3 short paragraphs.`,
+    prompt: `${context}${earlier ? `\n\n<earlier_sections>\n${escapeTags(earlier)}\n</earlier_sections>` : ""}\n\nWrite the section "${s.heading}" of a ${doc.kind.replace("_", " ")} titled "${escapeTags(doc.title)}".\nGuidance: ${s.guidance}\nKeep it concise: at most 3 short paragraphs.`,
   });
   let unsupported = 0, untraced = 0;
   const fix = (p: { text: string; sources: string[] }) => {
@@ -247,7 +253,7 @@ async function draftSection(db: Db, payload: JobPayload, part: number, parts: nu
     untraced += v.untraced.length;
     return { text: v.text, sources: v.sources.map((sid) => factIdMap.get(sid) ?? sid) };
   };
-  const section: DocSection = { id: s.id, heading: s.heading, paragraphs: output.paragraphs.map(fix), bullets: output.bullets.map(fix), gaps: output.gaps };
+  const section: DocSection = cleanSection({ id: s.id, heading: s.heading, paragraphs: output.paragraphs.map(fix), bullets: output.bullets.map(fix), gaps: output.gaps });
   // Save as we go so the editor shows sections arriving; replacing by id keeps a retried step from duplicating.
   const { data: cur } = await db.from("documents").select("content").eq("id", doc.id).single();
   const prev = (cur?.content ?? {}) as { sections?: DocSection[]; check?: { unsupported: number; untraced: number } };
