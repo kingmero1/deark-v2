@@ -30,6 +30,15 @@
 }
 
 html { font-size: 16px; }
+/* Slim, quiet scrollbars across the app */
+html { scrollbar-width: thin; scrollbar-color: #b9c3d6 transparent; }
+#main-menu { scrollbar-color: rgb(255 255 255 / .25) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #b9c3d6; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background-color: #8e9ab2; }
+#main-menu::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / .25); }
+
 body { background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); }
 h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
 
