@@ -216,7 +216,7 @@ export async function convertDocument(docId: string, to: "quote" | "invoice") {
   const due = new Date(Date.now() + (to === "invoice" ? 14 : 30) * 864e5).toISOString().slice(0, 10);
   const { data: doc, error } = await supabase.from("documents").insert({
     workspace_id: ws.id, kind: to, title: src.title, client_id: src.client_id, deal_id: src.deal_id, source_document_id: src.id,
-    number, currency: src.currency, discount_pct: src.discount_pct, terms: src.terms, template: src.template, due_date: due, brief: src.brief,
+    number, currency: src.currency, discount_pct: src.discount_pct, terms: src.terms, template: src.template, show_logo: src.show_logo, due_date: due, brief: src.brief,
   }).select("id").single();
   if (error || !doc) throw new Error(error?.message);
   const { data: lines } = await supabase.from("line_items").select("*").eq("document_id", docId);
@@ -240,6 +240,7 @@ export async function setDocumentFields(docId: string, form: FormData) {
   const title = str(form.get("title"));
   if (title) patch.title = title;
   if (form.has("client_id")) patch.client_id = str(form.get("client_id")) || null;
+  if (form.has("logo_choice")) patch.show_logo = form.get("show_logo") === "on";
   await supabase.from("documents").update(patch).eq("id", docId).eq("workspace_id", ws.id);
   revalidatePath(`/documents/${docId}`);
 }

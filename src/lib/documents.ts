@@ -19,7 +19,7 @@ export async function loadRenderInput(db: SupabaseClient, workspaceId: string, d
   ]);
   return {
     doc: { ...doc, discount_pct: Number(doc.discount_pct) },
-    workspace: { name: ws?.name ?? "", brand_color: ws?.brand_color ?? "#011D4D", vat_rate: Number(ws?.vat_rate ?? 0), tax_label: ws?.tax_label ?? "Tax", address: ws?.address, phone: ws?.phone, email: ws?.email, website: ws?.website, logoUrl: await logoDataUrl(db, workspaceId, ws?.logo_path), watermark: effectivePlan(ws?.plan ?? "free", ws?.monthly_ai_credits ?? 0).watermark },
+    workspace: { name: ws?.name ?? "", brand_color: ws?.brand_color ?? "#011D4D", vat_rate: Number(ws?.vat_rate ?? 0), tax_label: ws?.tax_label ?? "Tax", address: ws?.address, phone: ws?.phone, email: ws?.email, website: ws?.website, logoUrl: doc.show_logo === false ? null : await logoDataUrl(db, workspaceId, ws?.logo_path), watermark: effectivePlan(ws?.plan ?? "free", ws?.monthly_ai_credits ?? 0).watermark },
     client: client.data,
     lines: (lines ?? []).map((l) => ({ ...l, qty: Number(l.qty), unit_price: Number(l.unit_price), unit_price_usd: Number(l.unit_price_usd) })),
     projection: fm.data ? runProjection(fm.data.assumptions as Assumptions, fm.data.scenario as Scenario) : null,

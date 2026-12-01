@@ -90,6 +90,15 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                 <label className="label">Template
                   <select name="template" defaultValue={doc.template} className="input"><option value="modern">Modern — colour header band</option><option value="classic">Classic — serif, formal tenders</option><option value="minimal">Minimal — white space, thin rules</option><option value="bold">Bold — big cover, strong colour</option></select>
                 </label>
+                {ws.logo_path ? (
+                  <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
+                    <input type="hidden" name="logo_choice" value="1" />
+                    <input type="checkbox" name="show_logo" defaultChecked={doc.show_logo !== false} className="size-5 accent-brand" />
+                    Show company logo
+                  </label>
+                ) : (
+                  <p className="hint">No company logo yet. <a href="/settings" className="font-semibold text-brand">Add one in Settings</a></p>
+                )}
                 {doc.kind !== "projection" && (
                   <label className="label">Client
                     <select name="client_id" defaultValue={client?.id ?? ""} className="input"><option value="">— None —</option>{(clients ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
