@@ -19,11 +19,21 @@ export async function loadRenderInput(db: SupabaseClient, workspaceId: string, d
   ]);
   return {
     doc: { ...doc, discount_pct: Number(doc.discount_pct) },
-    workspace: { name: ws?.name ?? "", brand_color: ws?.brand_color ?? "#011D4D", vat_rate: Number(ws?.vat_rate ?? 0), tax_label: ws?.tax_label ?? "Tax", address: ws?.address, phone: ws?.phone, email: ws?.email, website: ws?.website, watermark: effectivePlan(ws?.plan ?? "free", ws?.monthly_ai_credits ?? 0).watermark },
+    workspace: { name: ws?.name ?? "", brand_color: ws?.brand_color ?? "#011D4D", vat_rate: Number(ws?.vat_rate ?? 0), tax_label: ws?.tax_label ?? "Tax", address: ws?.address, phone: ws?.phone, email: ws?.email, website: ws?.website, logoUrl: await logoDataUrl(db, workspaceId, ws?.logo_path), watermark: effectivePlan(ws?.plan ?? "free", ws?.monthly_ai_credits ?? 0).watermark },
     client: client.data,
     lines: (lines ?? []).map((l) => ({ ...l, qty: Number(l.qty), unit_price: Number(l.unit_price), unit_price_usd: Number(l.unit_price_usd) })),
     projection: fm.data ? runProjection(fm.data.assumptions as Assumptions, fm.data.scenario as Scenario) : null,
     fxRate: tender.data ? Number(tender.data.fx_rate) : undefined,
     envelope,
   };
+}
+
+/** The workspace logo as a data: URL, so it prints in PDFs, previews and client links without a public bucket. */
+async function logoDataUrl(db: SupabaseClient, workspaceId: string, path: string | null | undefined) {
+  // Only ever read from the workspace's own folder.
+  if (!path || !path.startsWith(`${workspaceId}/brand/`)) return null;
+  const { data } = await db.storage.from("files").download(path);
+  if (!data || data.size > 1024 * 1024) return null;
+  const type = data.type || (path.endsWith(".svg") ? "image/svg+xml" : "image/png");
+  return `data:${type};base64,${Buffer.from(await data.arrayBuffer()).toString("base64")}`;
 }

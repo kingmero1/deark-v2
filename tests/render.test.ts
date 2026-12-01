@@ -30,6 +30,11 @@ describe("renderDocumentHtml", () => {
     expect(html).toContain('<mark class="gap">');
     expect(countGaps(content)).toBe(1);
   });
+  it("puts the company logo in the header", () => {
+    const logoUrl = "data:image/png;base64,iVBORw0KGgo=";
+    const html = renderDocumentHtml({ ...base, workspace: { ...base.workspace, logoUrl }, doc: { kind: "quote", title: "QT", number: null, issue_date: null, due_date: null, currency: "USD", discount_pct: 0, terms: null, template: "minimal", content: null } });
+    expect(html).toContain(`<img src="${logoUrl}"`);
+  });
 });
 
 describe("rendering an older draft with repeated headings", () => {

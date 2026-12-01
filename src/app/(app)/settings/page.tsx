@@ -3,6 +3,7 @@ import { requireWorkspace } from "@/lib/workspace";
 import { signOut } from "@/app/login/actions";
 import { CountryFields } from "@/components/country-fields";
 import { planById } from "@/lib/plans";
+import { LogoUpload } from "@/components/logo-upload";
 
 export const metadata = { title: "Brand & settings" };
 
@@ -23,10 +24,14 @@ async function save(form: FormData) {
 }
 
 export default async function SettingsPage() {
-  const { ws, role, user } = await requireWorkspace();
+  const { supabase, ws, role, user } = await requireWorkspace();
+  const logoUrl = ws.logo_path?.startsWith(`${ws.id}/`)
+    ? (await supabase.storage.from("files").createSignedUrl(ws.logo_path, 3600)).data?.signedUrl ?? null
+    : null;
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <h1 className="page-title">Brand &amp; settings</h1>
+      <LogoUpload currentUrl={logoUrl} canEdit={role === "owner"} />
       <form action={save} className="card flex flex-col gap-4 p-6">
         <label className="label">Business name<input name="name" defaultValue={ws.name} className="input" required disabled={role !== "owner"} /></label>
         <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2" disabled={role !== "owner"}>
