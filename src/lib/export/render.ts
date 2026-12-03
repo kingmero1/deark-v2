@@ -160,9 +160,14 @@ export function renderDocumentHtml(input: RenderInput) {
 }
 
 /** Envelope guard: find anything that looks like a price in technical-envelope text. */
+// Real ISO 4217 codes only, so standards like "ISO 9001" or "API 5L" aren't mistaken for prices.
+const CODES = (typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : ["NGN", "USD", "EUR", "GBP", "KES", "GHS", "ZAR", "INR", "AED", "CAD", "AUD"]).join("|");
+const PRICE_RE = new RegExp(
+  `(?:[$€£₦₹¥₵₱₩₪₺₴₽]|\\b(?:${CODES})\\b)\\s?\\d[\\d,]*(?:\\.\\d+)?(?:\\s?(?:k|m|million|bn|billion))?` +
+  `|\\b\\d[\\d,]*(?:\\.\\d+)?\\s?(?:(?:${CODES})\\b|naira|dollars|pounds|euros|rupees|shillings|rand|cedis)`, "g");
+
 export function findPrices(text: string) {
-  const re = /(?:[$€£₦₹¥₵₱₩₪₺₴₽]|\b[A-Z]{3}\b)\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|million|bn|billion))?|\b\d[\d,]*(?:\.\d+)?\s?(?:[A-Z]{3}\b|naira|dollars|pounds|euros|rupees|shillings|rand|cedis)/g;
-  return [...text.matchAll(re)].map((m) => m[0]);
+  return [...text.matchAll(PRICE_RE)].map((m) => m[0]);
 }
 
 export function sectionsText(content: { sections?: Section[] } | null) {

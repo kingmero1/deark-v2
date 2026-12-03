@@ -8,6 +8,9 @@ describe("envelope guard", () => {
   it("finds amounts in other currencies", () => {
     expect(findPrices("Total £12,000, KES 450,000 and 3,000 EUR").length).toBe(3);
   });
+  it("ignores standards like ISO 9001 and API 5L", () => {
+    expect(findPrices("ISO 9001:2015 and ISO 45001 certified; pipe to API 5L X52, ASME B31G assessment, 9 ASNT Level II technicians.")).toEqual([]);
+  });
   it("ignores plain technical numbers", () => {
     expect(findPrices("A crew of 6 will inspect 48 km of 12-inch pipeline in 2027.")).toEqual([]);
   });
