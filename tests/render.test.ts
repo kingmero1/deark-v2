@@ -37,6 +37,7 @@ describe("renderDocumentHtml", () => {
     const logoUrl = "data:image/png;base64,iVBORw0KGgo=";
     const html = renderDocumentHtml({ ...base, workspace: { ...base.workspace, logoUrl }, doc: { kind: "quote", title: "QT", number: null, issue_date: null, due_date: null, currency: "USD", discount_pct: 0, terms: null, template: "minimal", content: null } });
     expect(html).toContain(`<img src="${logoUrl}"`);
+    expect(html).toContain('class="logo-chip"');
   });
 });
 

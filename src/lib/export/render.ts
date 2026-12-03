@@ -149,7 +149,7 @@ export function renderDocumentHtml(input: RenderInput) {
 
   const contact = [workspace.address, workspace.phone, workspace.email, workspace.website].filter(Boolean).join(" · ");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(doc.title)}</title><style>${css(t, brand)}</style></head><body><div class="wrap">
-  <header class="top"><div>${workspace.logoUrl ? `<img src="${esc(workspace.logoUrl)}" alt="" style="max-height:44px;margin-bottom:6px"><br>` : ""}<div class="co">${esc(workspace.name)}</div>${contact ? `<div class="contact">${esc(contact)}</div>` : ""}</div>
+  <header class="top"><div>${workspace.logoUrl ? `<span class="logo-chip" style="display:inline-block;background:#fff;padding:6px 10px;border-radius:8px;margin-bottom:8px;line-height:0"><img src="${esc(workspace.logoUrl)}" alt="" style="max-height:40px;max-width:220px"></span><br>` : ""}<div class="co">${esc(workspace.name)}</div>${contact ? `<div class="contact">${esc(contact)}</div>` : ""}</div>
   <div class="meta"><div class="kind">${esc(kindTitle)}</div>${doc.number ? `<div>${esc(doc.number)}</div>` : ""}<div>${date(doc.issue_date)}</div>${doc.due_date && isMoney ? `<div>${doc.kind === "invoice" ? "Due" : "Valid until"} ${date(doc.due_date)}</div>` : ""}</div></header>
   <h1 class="title">${esc(doc.title)}</h1>
   ${client ? `<div class="for">Prepared for <strong>${esc(client.name)}</strong>${client.address ? ` · ${esc(client.address)}` : ""}</div>` : ""}
