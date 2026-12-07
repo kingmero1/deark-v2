@@ -1,5 +1,30 @@
-/** Fixed section plans per document type. The model fills them; it does not invent the structure. */
-export type SectionPlan = { id: string; heading: string; guidance: string };
+/**
+ * Section plans per document type. Proposals and tenders get an outline planned for the job
+ * (see planOutline), using these as a library; plans and decks keep the structure lenders and investors expect.
+ */
+export type SectionPlan = { id: string; heading: string; guidance: string; words?: number };
+
+export type DocLength = "brief" | "standard" | "detailed";
+export const LENGTHS: Record<DocLength, { label: string; pages: string; words: number; sections: [number, number]; credits: number }> = {
+  brief: { label: "Brief", pages: "1–2 pages", words: 700, sections: [4, 6], credits: 1 },
+  standard: { label: "Standard", pages: "3–5 pages", words: 1800, sections: [6, 9], credits: 1 },
+  detailed: { label: "Detailed", pages: "6–10 pages", words: 4000, sections: [9, 13], credits: 2 },
+};
+export const lengthOf = (v: unknown): DocLength => (v === "brief" || v === "detailed" ? v : "standard");
+
+/** Extra sections the outline planner may use for proposals, besides PROPOSAL_SECTIONS. */
+export const PROPOSAL_LIBRARY: SectionPlan[] = [
+  { id: "approach", heading: "Our approach", guidance: "How we will run the work end to end: stages, sequencing, interfaces with the client, and how each stage reduces their risk." },
+  { id: "methodology", heading: "Methodology", guidance: "Step-by-step method for the core work, with the standards and checks applied at each step." },
+  { id: "logistics", heading: "Logistics and resources", guidance: "People, equipment, vessels, vehicles, storage, suppliers and how they are mobilised." },
+  { id: "team", heading: "Project team", guidance: "Roles and responsibilities; named people and experience only from facts." },
+  { id: "quality", heading: "Quality assurance", guidance: "How quality is planned, checked and recorded; certifications only from facts." },
+  { id: "hse", heading: "Health, safety and environment", guidance: "How the work is kept safe and environmentally sound; statistics only from facts." },
+  { id: "risks", heading: "Risks and how we manage them", guidance: "The main risks for this specific job and the control for each, as a short list." },
+  { id: "communication", heading: "Reporting and communication", guidance: "Points of contact, reporting rhythm, meetings and escalation." },
+  { id: "assumptions", heading: "Assumptions and exclusions", guidance: "What the proposal assumes and what is not included; only what is stated or clearly implied by the brief." },
+  { id: "value", heading: "Value to you", guidance: "The outcomes and benefits for this client, tied to their stated needs." },
+];
 
 export const PROPOSAL_SECTIONS: SectionPlan[] = [
   { id: "summary", heading: "Executive summary", guidance: "One short paragraph: the client's problem, what we propose, the main outcome." },

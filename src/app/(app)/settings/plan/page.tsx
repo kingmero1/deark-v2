@@ -21,6 +21,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <h1 className="page-title mt-1">Plan</h1>
       </header>
 
+      {need === "research" && (
+        <div role="status" className="rounded-2xl border border-[#f5d48a] bg-warn-soft p-5 text-warn">
+          <strong>Research briefs are on the Plus plan and above.</strong> Upgrade to research clients, markets and tenders with sources.
+        </div>
+      )}
       {needKind && (
         <div role="status" className="rounded-2xl border border-[#f5d48a] bg-warn-soft p-5 text-warn">
           <strong>{KIND_LABEL[needKind]}s are on the {planFor(needKind).name} plan and above.</strong> Upgrade to create one.

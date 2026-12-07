@@ -1,7 +1,13 @@
 import * as Sentry from "@sentry/nextjs";
 
 /** Server-side error tracking. Does nothing until SENTRY_DSN is set. */
-export function register() {
+export async function register() {
+  if (process.env.NEXT_RUNTIME === "nodejs" && process.env.NEXT_PHASE !== "phase-production-build") {
+    // Background jobs: start the queue worker, and clear jobs a restart interrupted.
+    const [{ startWorker, queueEnabled }, { recoverInterruptedJobs }] = await Promise.all([import("./lib/jobs/queue"), import("./lib/jobs/recover")]);
+    recoverInterruptedJobs(queueEnabled() ? 180 : 15).catch((e) => console.error("[recover]", e));
+    startWorker().catch((e) => console.error("[queue] failed to start", e));
+  }
   const dsn = process.env.SENTRY_DSN;
   if (!dsn) return;
   Sentry.init({

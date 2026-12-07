@@ -31,3 +31,11 @@ describe("verifyParagraph in other currencies", () => {
     expect(verifyParagraph({ text: "Savings of €12,000 or ₹900,000 a year.", sources: ["F1"] }, ids, allowed).untraced.length).toBe(2);
   });
 });
+
+describe("standards are not money", () => {
+  it("does not flag ISO or API standard numbers as untraced figures", async () => {
+    const { verifyParagraph } = await import("../src/lib/ai/verify");
+    const v = verifyParagraph({ text: "We work to ISO 9001 and API 5L, and certify to ISO 45001.", sources: [] }, new Set(), new Set());
+    expect(v.untraced).toEqual([]);
+  });
+});

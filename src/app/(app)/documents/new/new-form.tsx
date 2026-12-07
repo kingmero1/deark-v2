@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { createDocument } from "../actions";
+import { LENGTHS, type DocLength } from "@/lib/jobs/templates";
 
 const TYPES = [
   ["proposal", "Proposal"], ["quote", "Quotation"], ["invoice", "Invoice"], ["projection", "Financial projection"],
@@ -13,6 +14,9 @@ type Props = {
   initialKind: string; clientId?: string; clients: { id: string; name: string }[]; currency: string; factCount: number;
   catalog: { id: string; name: string; price: number; unit: string }[]; projections: { id: string; title: string }[];
   allowedKinds: string[];
+  research: { id: string; title: string; kind: string; date: string }[];
+  canResearch: boolean;
+  initialResearch?: string;
 };
 
 function Submit({ kind }: { kind: string }) {
@@ -26,15 +30,21 @@ export function NewDocumentForm(p: Props) {
   const [need, setNeed] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [budget, setBudget] = useState("");
+  const [length, setLength] = useState<DocLength>("standard");
+  const [request, setRequest] = useState("");
+  const [usedResearch, setUsedResearch] = useState<string[]>(p.initialResearch && p.research.some((r) => r.id === p.initialResearch) ? [p.initialResearch] : []);
+  const drafted = ["proposal", "business_plan", "pitch_deck", "tender"].includes(kind);
+  const hasLength = drafted && kind !== "pitch_deck";
+  const credits = hasLength ? LENGTHS[length].credits : 1;
   const usesCatalog = ["proposal", "quote", "invoice"].includes(kind);
   const strength = useMemo(() => {
     if (!["proposal", "business_plan", "pitch_deck"].includes(kind)) return null;
     let s = 0;
-    if (need.length > 120) s++; if (need.length > 300) s++;
+    if (need.length > 120) s++; if (need.length > 300 || request.length > 300) s++;
     if (picked.length || kind !== "proposal") s++;
-    if (budget || p.factCount >= 10) s++;
-    return s;
-  }, [kind, need, picked, budget, p.factCount]);
+    if (budget || p.factCount >= 10 || usedResearch.length) s++;
+    return Math.min(4, s);
+  }, [kind, need, picked, budget, p.factCount, request, usedResearch]);
 
   return (
     <form action={createDocument} className="flex flex-col gap-5">
@@ -76,6 +86,10 @@ export function NewDocumentForm(p: Props) {
                 <label className="label">Tone<select name="tone" className="input"><option value="formal, suited to public sector">Formal</option><option value="warm and professional">Warm</option><option value="direct and concise">Direct</option></select></label>
               </div>
               <label className="label">Timeline you can commit to <span className="hint">Optional — otherwise flagged as needing info</span><input name="timeline" className="input" placeholder="e.g. start within 2 weeks of signing, 6 days on site" /></label>
+              <label className="label">The client&apos;s request <span className="hint">Optional — paste their RFQ, email or scope of work</span>
+                <textarea name="client_request" rows={6} className="textarea" value={request} onChange={(e) => setRequest(e.target.value)} maxLength={30000}
+                  placeholder="Paste the text of what the client sent. The draft will answer their points in their own terms." />
+              </label>
             </>
           )}
 
@@ -123,8 +137,44 @@ export function NewDocumentForm(p: Props) {
           )}
           {usesCatalog && p.catalog.length === 0 && <p className="hint">Tip: add your products and prices under <Link href="/catalog" className="text-brand">Products &amp; prices</Link> so prices are never guessed.</p>}
 
+          {hasLength && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-[15px] font-semibold">How detailed?</legend>
+              <input type="hidden" name="length" value={length} />
+              <div role="radiogroup" aria-label="Length" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {(Object.keys(LENGTHS) as DocLength[]).map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={length === k} onClick={() => setLength(k)}
+                    className={`flex flex-col items-start rounded-xl px-4 py-3 text-left ${length === k ? "border-2 border-brand bg-brand-soft" : "border border-line bg-white"}`}>
+                    <span className="font-semibold">{LENGTHS[k].label}</span>
+                    <span className="text-sm text-muted">{LENGTHS[k].pages} · {LENGTHS[k].credits} credit{LENGTHS[k].credits > 1 ? "s" : ""}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
+          {drafted && (p.research.length > 0 ? (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-[15px] font-semibold">Use research <span className="hint">Optional — cited findings the draft can draw on</span></legend>
+              <div className="flex flex-wrap gap-2">
+                {p.research.map((r) => {
+                  const on = usedResearch.includes(r.id);
+                  return (
+                    <label key={r.id} className={`cursor-pointer rounded-full px-3 py-2 text-[15px] ${on ? "bg-brand-soft font-semibold text-brand-ink" : "border border-[#d5d9e4]"}`}>
+                      <input type="checkbox" name="research" value={r.id} className="sr-only" checked={on} disabled={!on && usedResearch.length >= 5}
+                        onChange={() => setUsedResearch((x) => (on ? x.filter((i) => i !== r.id) : [...x, r.id]))} />
+                      {on ? "✓ " : ""}{r.title} <span className="text-muted">· {r.date}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ) : p.canResearch ? (
+            <p className="hint">Tip: <Link href="/research/new" className="text-brand">research the client or market</Link> first, and the draft can cite what it finds.</p>
+          ) : null)}
+
           <div className="flex flex-wrap items-center gap-3 pt-1"><Submit kind={kind} />
-            {strength !== null && <span className="text-sm text-muted">Uses 1 credit</span>}</div>
+            {strength !== null && <span className="text-sm text-muted">Uses {credits} credit{credits > 1 ? "s" : ""}</span>}</div>
         </div>
 
         {strength !== null && (

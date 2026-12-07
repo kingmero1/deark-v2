@@ -72,7 +72,11 @@ Each workspace picks a country at sign-up, which pre-fills its currency, tax nam
 
 ## Background jobs (Inngest)
 
-Every AI job runs as **prepare → part 0…N → finish** (`src/lib/jobs/index.ts`). With `JOBS_MODE=inline` the parts run one after another inside the web process — fine for testing, but a redeploy mid-job loses it. With `JOBS_MODE=inngest` each part is a durable step: retried on its own up to 3 times, never long enough to hit a time limit, and capped at 2 concurrent jobs per workspace.
+Every AI job runs as **prepare → part 0…N → finish** (`src/lib/jobs/index.ts`).
+
+**Recommended: `JOBS_MODE=queue`** (pg-boss on your own Supabase Postgres, no extra service or bill). Set `DATABASE_URL` to the Supabase *Session pooler* string (Connect → Session pooler, port 5432) and redeploy. Jobs are stored in the `pgboss` schema, survive restarts and deploys, and are retried twice before being marked failed. `JOBS_CONCURRENCY` sets how many run at once per server (default 3). At boot, jobs stuck for a long time are marked "interrupted" so users can retry.
+
+With `JOBS_MODE=inline` the parts run one after another inside the web process — fine for testing, but a redeploy mid-job loses it. With `JOBS_MODE=inngest` each part is a durable step: retried on its own up to 3 times, never long enough to hit a time limit, and capped at 2 concurrent jobs per workspace.
 
 To switch on:
 1. Sign up at inngest.com → create an app → **Sync new app** with URL `https://<APP_URL>/api/inngest`.
@@ -99,3 +103,11 @@ Plans live in `src/lib/plans.ts` (Free $0 · Plus $19 · Pro $49 · Business $99
 - **Changing a plan:** only the server can change `plan` and `monthly_ai_credits` (a trigger blocks users). Until payments are live, change it with SQL, e.g.
   `update workspaces set plan = 'pro', monthly_ai_credits = 75 where id = '…';`
 - **Beta:** `BETA_ALL_ACCESS=true` opens every feature for everyone.
+
+## Drafting and research (Phase 1)
+
+- **Outlines per job:** proposals and tender technical envelopes get an outline planned for the specific job (`src/lib/jobs/outline.ts`), saved as `content.outline`; plans and decks keep their standard structure.
+- **Length:** Brief (1–2 pages, 1 credit), Standard (3–5 pages, 1 credit), Detailed (6–10 pages, 2 credits), stored as `brief.length`.
+- **Two content rules** (`src/lib/ai/prompts.ts`): claims about the company must come from confirmed facts, the brief, the client's request, the price list or research; approach and expertise may draw on industry knowledge, without invented figures.
+- **Client request:** proposals take the client's pasted RFQ, email or scope (`brief.clientRequest`).
+- **Research engine** (`src/lib/jobs/research.ts`, `/research`): OpenAI web search, then a structured brief with numbered citations. 3 credits; Plus plan and above. Drafts can use up to 5 briefs (`brief.researchIds`), cited as R1…R5.

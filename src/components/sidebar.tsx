@@ -8,6 +8,7 @@ import { signOut } from "@/app/login/actions";
 const NAV = [
   ["/dashboard", "Dashboard", "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10"],
   ["/documents", "Documents", "M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9zM14 3v6h6M8 13h8M8 17h5"],
+  ["/research", "Research", "M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35M8 11h6M11 8v6"],
   ["/tenders", "Bids & tenders", "M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"],
   ["/pipeline", "Clients & deals", "M16 20v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 10a4 4 0 100-8 4 4 0 000 8zM22 20v-2a4 4 0 00-3-3.87M16 2.13a4 4 0 010 7.75"],
   ["/catalog", "Products & prices", "M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8zM7.5 7.5h.01"],

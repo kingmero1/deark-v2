@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { supabaseAdmin } from "../supabase/admin";
 import { inngest } from "@/inngest/client";
 import { runJob, type JobKind } from "./index";
+import { enqueue, queueEnabled } from "./queue";
 import { creditStatus, currentMonth } from "../credits";
 
 /** A job the user can't start right now; the message is safe to show them. */
@@ -42,25 +43,27 @@ export async function chargeCredits(workspaceId: string, cost: number) {
   await db.from("usage").upsert({ workspace_id: workspaceId, month, ai_credits_used: (use?.ai_credits_used ?? 0) + cost });
 }
 
-const CREDIT_COST: Record<JobKind, number> = { extract_facts: 1, draft_document: 1, extract_requirements: 2, import_boq: 0 };
+export const CREDIT_COST: Record<JobKind, number> = { extract_facts: 1, draft_document: 1, extract_requirements: 2, import_boq: 0, research: 3 };
 
 /**
  * Create the ai_jobs row, charge credits, then hand the work to Inngest
  * (or run it after the response in "inline" mode for simple deployments).
  */
-export async function startJob(kind: JobKind, args: { workspaceId: string; userId: string; fileId?: string; documentId?: string }) {
+export async function startJob(kind: JobKind, args: { workspaceId: string; userId: string; fileId?: string; documentId?: string; researchId?: string; credits?: number }) {
   const db = supabaseAdmin();
   await checkRate(args.workspaceId, args.userId);
-  await chargeCredits(args.workspaceId, CREDIT_COST[kind]);
+  await chargeCredits(args.workspaceId, args.credits ?? CREDIT_COST[kind]);
   const { data: job, error } = await db.from("ai_jobs").insert({
-    workspace_id: args.workspaceId, document_id: args.documentId ?? null, file_id: args.fileId ?? null,
+    workspace_id: args.workspaceId, document_id: args.documentId ?? null, file_id: args.fileId ?? null, research_id: args.researchId ?? null,
     kind, status: "queued", message: "Queued", created_by: args.userId,
   }).select("id").single();
   if (error || !job) throw new Error(`Could not queue job: ${error?.message}`);
 
-  const payload = { jobId: job.id as string, workspaceId: args.workspaceId, fileId: args.fileId, documentId: args.documentId };
+  const payload = { jobId: job.id as string, workspaceId: args.workspaceId, fileId: args.fileId, documentId: args.documentId, researchId: args.researchId };
   if (process.env.JOBS_MODE === "inngest") {
     await inngest.send({ name: `deark/${kind}`, data: payload });
+  } else if (queueEnabled()) {
+    await enqueue(kind, payload);
   } else {
     after(() => runJob(kind, payload).catch((e) => console.error(`[job ${kind}]`, e)));
   }

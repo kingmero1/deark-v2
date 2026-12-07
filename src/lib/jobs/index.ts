@@ -9,13 +9,15 @@ import { allowedNumbers, verifyParagraph } from "../ai/verify";
 import { cleanSection } from "../ai/cleanup";
 import { parseFile, cellText } from "./parse";
 import { batchPages, joinPages, splitSavedPages } from "./pages";
-import { DECK_SLIDES, PLAN_SECTIONS, PROPOSAL_SECTIONS, TENDER_TECH_SECTIONS, type SectionPlan } from "./templates";
+import { DECK_SLIDES, PLAN_SECTIONS, PROPOSAL_SECTIONS, TENDER_TECH_SECTIONS, lengthOf, type SectionPlan } from "./templates";
+import { planOutline, sizeFixedPlan } from "./outline";
+import { researchContext, prepareResearch, runResearchPart, finishResearch } from "./research";
 import { runProjection, type Assumptions, type Scenario } from "../calc/projection";
 
 type Db = ReturnType<typeof supabaseAdmin>;
 
-export type JobKind = "extract_facts" | "draft_document" | "extract_requirements" | "import_boq";
-export type JobPayload = { jobId: string; workspaceId: string; fileId?: string; documentId?: string };
+export type JobKind = "extract_facts" | "draft_document" | "extract_requirements" | "import_boq" | "research";
+export type JobPayload = { jobId: string; workspaceId: string; fileId?: string; documentId?: string; researchId?: string };
 
 async function progress(db: Db, jobId: string, p: number, message: string, status: "running" | "done" | "failed" = "running") {
   await db.from("ai_jobs").update({
@@ -37,10 +39,15 @@ export async function prepareJob(kind: JobKind, payload: JobPayload): Promise<nu
     return batchPages(pages, kind === "extract_facts" ? 60_000 : 50_000).length;
   }
   if (kind === "draft_document") {
-    const ctx = await draftContext(db, payload);
-    await db.from("documents").update({ content: { sections: [] }, status: "generating" }).eq("id", ctx.doc.id);
-    return ctx.plan.length;
+    const ctx = await draftContext(db, payload, { fresh: true });
+    await progress(db, payload.jobId, 8, "Planning the outline");
+    const outline = ctx.planned
+      ? await planOutline({ kind: ctx.doc.kind, title: ctx.doc.title, length: ctx.length, context: ctx.context, requirements: ctx.requirementLines, jobId: payload.jobId })
+      : ctx.plan;
+    await db.from("documents").update({ content: { sections: [], outline }, status: "generating" }).eq("id", ctx.doc.id);
+    return outline.length;
   }
+  if (kind === "research") return prepareResearch(db, payload);
   return 1; // import_boq
 }
 
@@ -49,12 +56,14 @@ export async function runJobPart(kind: JobKind, payload: JobPayload, part: numbe
   if (kind === "extract_facts") return extractFactsBatch(db, payload, part, parts);
   if (kind === "extract_requirements") return extractRequirementsBatch(db, payload, part, parts);
   if (kind === "draft_document") return draftSection(db, payload, part, parts);
+  if (kind === "research") return runResearchPart(db, payload, part);
   return importBoq(db, payload);
 }
 
 export async function finishJob(kind: JobKind, payload: JobPayload, startedAt: number) {
   const db = supabaseAdmin();
   if (kind === "draft_document") await finishDraft(db, payload);
+  if (kind === "research") await finishResearch(db, payload);
   if (kind === "extract_facts") {
     const { count } = await db.from("facts").select("id", { count: "exact", head: true }).eq("source_file_id", payload.fileId!).eq("status", "pending");
     await progress(db, payload.jobId, 99, `Found ${count ?? 0} facts to review`);
@@ -71,6 +80,7 @@ export async function failJob(payload: JobPayload, error: unknown, startedAt?: n
   await progress(db, payload.jobId, 100, "Failed", "failed");
   if (payload.documentId) await db.from("documents").update({ status: "draft" }).eq("id", payload.documentId).eq("status", "generating");
   if (payload.fileId) await db.from("files").update({ parse_status: "failed" }).eq("id", payload.fileId).eq("parse_status", "parsing");
+  if (payload.researchId) await db.from("research_briefs").update({ status: "failed", error: msg.slice(0, 500) }).eq("id", payload.researchId);
 }
 
 /** Inline mode: same phases, run one after another in this process. */
@@ -146,7 +156,7 @@ export async function embedPendingFacts(workspaceId: string) {
 const SectionSchema = z.object({
   paragraphs: z.array(z.object({
     text: z.string(),
-    sources: z.array(z.string()).describe("Ids of the facts, BRIEF, FINANCIALS or price-list items this paragraph relies on"),
+    sources: z.array(z.string()).describe("Ids of the facts, BRIEF, REQ, research (R…), FINANCIALS or price-list items this paragraph relies on; empty for approach and expertise"),
   })),
   bullets: z.array(z.object({ text: z.string(), sources: z.array(z.string()) })).describe("Optional list items; empty if not needed"),
   gaps: z.array(z.string()).describe("Missing information the user should add"),
@@ -160,7 +170,7 @@ export type DocSection = {
 };
 
 /** Everything a section needs. Rebuilt per step so each step stands alone (and can be retried). */
-async function draftContext(db: Db, { workspaceId, documentId }: JobPayload) {
+async function draftContext(db: Db, { workspaceId, documentId }: JobPayload, opts: { fresh?: boolean } = {}) {
   if (!documentId) throw new Error("documentId required");
   const { data: doc } = await db.from("documents").select("*").eq("id", documentId).eq("workspace_id", workspaceId).single();
   if (!doc) throw new Error("Document not found");
@@ -199,26 +209,37 @@ async function draftContext(db: Db, { workspaceId, documentId }: JobPayload) {
   if (doc.kind === "tender") {
     requirements = (await db.from("requirements").select("clause, text").eq("document_id", documentId).eq("envelope", "technical")).data ?? [];
   }
+  const requirementLines = requirements.map((r) => `- ${r.clause ?? ""} ${escapeTags(r.text)}`);
 
-  const plan: SectionPlan[] =
-    doc.kind === "business_plan" ? PLAN_SECTIONS(String(brief.audience ?? "lender"))
-    : doc.kind === "pitch_deck" ? DECK_SLIDES
-    : doc.kind === "tender" ? TENDER_TECH_SECTIONS
-    : PROPOSAL_SECTIONS;
+  // Proposals and tenders get an outline planned for the job; plans and decks keep their standard structure.
+  const length = lengthOf(brief.length);
+  const planned = doc.kind === "proposal" || doc.kind === "tender";
+  const fixed: SectionPlan[] =
+    doc.kind === "business_plan" ? sizeFixedPlan(PLAN_SECTIONS(String(brief.audience ?? "lender")), length)
+    : doc.kind === "pitch_deck" ? sizeFixedPlan(DECK_SLIDES, length, 60)
+    : sizeFixedPlan(doc.kind === "tender" ? TENDER_TECH_SECTIONS : PROPOSAL_SECTIONS, length);
+  const saved = (doc.content as { outline?: SectionPlan[] } | null)?.outline;
+  const plan: SectionPlan[] = !opts.fresh && saved?.length ? saved : fixed;
+
+  // The client's own request (RFQ, email, scope) and any research the user attached.
+  const clientRequest = typeof brief.clientRequest === "string" ? brief.clientRequest.slice(0, 30_000) : "";
+  const research = await researchContext(db, workspaceId, Array.isArray(brief.researchIds) ? (brief.researchIds as string[]) : []);
 
   const context = [
     `<company country="${escapeTags(ws?.country ?? "")}" currency="${escapeTags(ws?.currency ?? "")}">${escapeTags([ws?.name, ws?.address, ws?.phone, ws?.email, ws?.website].filter(Boolean).join(" · "))}</company>`,
     client ? `<client>${escapeTags(`${client.name}${client.industry ? `, ${client.industry}` : ""}${client.address ? `, ${client.address}` : ""}`)}</client>` : "",
-    `<brief id="BRIEF">${escapeTags(JSON.stringify(brief, null, 1))}</brief>`,
+    `<brief id="BRIEF">${escapeTags(JSON.stringify(Object.fromEntries(Object.entries(brief).filter(([k]) => !["clientRequest", "researchIds", "catalogItemIds", "length"].includes(k))), null, 1))}</brief>`,
+    clientRequest ? `<client_request id="REQ">\n${escapeTags(clientRequest)}\n</client_request>` : "",
+    research.block,
     factsBlock(shortFacts),
     priceList.length ? `<price_list>\n${priceList.map((p) => `<item id="${p.id}">${escapeTags(`${p.name} — ${p.unit} — ${p.currency} ${p.price}${p.description ? ` — ${p.description}` : ""}`)}</item>`).join("\n")}\n</price_list>` : "",
     financials ? `<financials id="FINANCIALS">${JSON.stringify({ years: financials.years, breakEvenMonth: financials.breakEvenMonth, lowestCash: financials.lowestCash, loanMonthlyPayment: financials.loanPayment })}</financials>` : "",
-    requirements.length ? `<tender_requirements>\n${requirements.map((r) => `- ${r.clause ?? ""} ${escapeTags(r.text)}`).join("\n")}\n</tender_requirements>` : "",
+    requirementLines.length ? `<tender_requirements>\n${requirementLines.join("\n")}\n</tender_requirements>` : "",
   ].filter(Boolean).join("\n\n");
 
-  const validIds = new Set(["BRIEF", "FINANCIALS", ...shortFacts.map((f) => f.id), ...priceList.map((p) => p.id)]);
+  const validIds = new Set(["BRIEF", "FINANCIALS", ...(clientRequest ? ["REQ"] : []), ...research.ids, ...shortFacts.map((f) => f.id), ...priceList.map((p) => p.id)]);
   const allowed = allowedNumbers([
-    JSON.stringify(brief), ...shortFacts.map((f) => f.text),
+    JSON.stringify(brief), clientRequest, research.text, ...shortFacts.map((f) => f.text),
     ...priceList.map((p) => `${p.price} ${p.name}`), financials ? JSON.stringify(financials.years) + ` ${financials.breakEvenMonth} ${financials.lowestCash} ${financials.loanPayment}` : "",
   ]);
 
@@ -227,7 +248,7 @@ async function draftContext(db: Db, { workspaceId, documentId }: JobPayload) {
     : doc.kind === "pitch_deck" ? "\nThis is a slide: return one short headline sentence as the first paragraph and 3–4 short bullets." : "";
   const tone = brief.tone ? `\nTone: ${String(brief.tone)}.` : "";
 
-  return { doc, plan, context, validIds, allowed, factIdMap, extraRules, tone };
+  return { doc, plan, planned, length, requirementLines, context, validIds, allowed, factIdMap, extraRules, tone };
 }
 
 async function draftSection(db: Db, payload: JobPayload, part: number, parts: number) {
@@ -240,16 +261,18 @@ async function draftSection(db: Db, payload: JobPayload, part: number, parts: nu
   const { data: soFar } = await db.from("documents").select("content").eq("id", doc.id).single();
   const earlier = ((soFar?.content as { sections?: DocSection[] })?.sections ?? [])
     .filter((x) => plan.findIndex((p) => p.id === x.id) < part)
-    .map((x) => `## ${x.heading}\n${[...x.paragraphs, ...x.bullets].map((p) => p.text).join(" ").slice(0, 600)}`).join("\n");
+    .map((x) => `## ${x.heading}\n${[...x.paragraphs, ...x.bullets].map((p) => p.text).join(" ").slice(0, 1500)}`).join("\n");
+  const outlineText = plan.map((p, i) => `${i + 1}. ${p.heading}${i === part ? "  ← this section" : ""}`).join("\n");
   const { output } = await aiObject({
     task: "draft", schema: SectionSchema, jobId,
     system: GROUNDING_RULES + extraRules + tone,
-    prompt: `${context}${earlier ? `\n\n<earlier_sections>\n${escapeTags(earlier)}\n</earlier_sections>` : ""}\n\nWrite the section "${s.heading}" of a ${doc.kind.replace("_", " ")} titled "${escapeTags(doc.title)}".\nGuidance: ${s.guidance}\nKeep it concise: at most 3 short paragraphs.`,
+    prompt: `${context}\n\n<outline>\n${escapeTags(outlineText)}\n</outline>${earlier ? `\n\n<earlier_sections>\n${escapeTags(earlier)}\n</earlier_sections>` : ""}\n\nWrite the section "${s.heading}" of a ${doc.kind.replace("_", " ")} titled "${escapeTags(doc.title)}".\nGuidance: ${s.guidance}\nLength: about ${s.words ?? 220} words. Paragraphs of 2–5 sentences; use bullets where a list reads better. Be specific to this client and job; leave out anything that belongs to another section in the outline.`,
   });
   let unsupported = 0, untraced = 0;
   const fix = (p: { text: string; sources: string[] }) => {
     const v = verifyParagraph(p, validIds, allowed);
-    if (v.unsupported) unsupported++;
+    // Approach paragraphs may have no sources; only figures we can't trace count as unsupported.
+    if (v.untraced.length && !v.sources.length) unsupported++;
     untraced += v.untraced.length;
     return { text: v.text, sources: v.sources.map((sid) => factIdMap.get(sid) ?? sid) };
   };
@@ -260,7 +283,7 @@ async function draftSection(db: Db, payload: JobPayload, part: number, parts: nu
   const sections = [...(prev.sections ?? []).filter((x) => x.id !== s.id), section]
     .sort((a, b) => plan.findIndex((p) => p.id === a.id) - plan.findIndex((p) => p.id === b.id));
   const check = { unsupported: (prev.check?.unsupported ?? 0) + unsupported, untraced: (prev.check?.untraced ?? 0) + untraced };
-  await db.from("documents").update({ content: { sections, check } }).eq("id", doc.id);
+  await db.from("documents").update({ content: { ...prev, sections, check } }).eq("id", doc.id);
 }
 
 async function finishDraft(db: Db, { jobId, workspaceId, documentId }: JobPayload) {

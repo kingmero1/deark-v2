@@ -29,4 +29,4 @@ const make = (kind: JobKind) =>
     },
   );
 
-export const functions = [make("extract_facts"), make("draft_document"), make("extract_requirements"), make("import_boq")];
+export const functions = [make("extract_facts"), make("draft_document"), make("extract_requirements"), make("import_boq"), make("research")];

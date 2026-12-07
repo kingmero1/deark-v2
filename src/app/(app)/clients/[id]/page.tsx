@@ -26,7 +26,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
           <h1 className="font-display text-xl font-extrabold md:text-2xl tracking-tight md:text-3xl">{client.name}</h1>
           <p className="text-muted">{[client.industry, client.address].filter(Boolean).join(" · ") || "Client"}</p>
         </div>
-        <Link href={`/documents/new?client=${client.id}`} className="btn-primary">+ New document for this client</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/research/new?kind=client&client=${client.id}&subject=${encodeURIComponent(client.name)}`} className="btn-secondary">Research this client</Link>
+          <Link href={`/documents/new?client=${client.id}`} className="btn-primary">+ New document for this client</Link>
+        </div>
       </header>
 
       <div className="flex flex-wrap items-start gap-5">

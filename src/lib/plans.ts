@@ -18,6 +18,8 @@ export type Plan = {
   forWho: string;
   kinds: DocKind[];
   watermark: boolean;
+  /** Cited web research briefs. */
+  research: boolean;
   features: string[];
   highlight?: boolean;
 };
@@ -27,22 +29,22 @@ const ALL: DocKind[] = ["proposal", "quote", "invoice", "projection", "business_
 
 export const PLANS: Plan[] = [
   {
-    id: "free", name: "Free", monthly: 0, annual: 0, credits: 5, creditsPeriod: "once", seats: 1, kinds: BASIC, watermark: true,
+    id: "free", name: "Free", monthly: 0, annual: 0, credits: 5, creditsPeriod: "once", seats: 1, kinds: BASIC, watermark: true, research: false,
     forWho: "Try it on a real job",
     features: ["5 credits to start", "Proposals, quotes and invoices", "Clients and pipeline", "PDF export with DEARK AI mark"],
   },
   {
-    id: "plus", name: "Plus", monthly: 19, annual: 190, credits: 25, creditsPeriod: "month", seats: 1, kinds: BASIC, watermark: false,
+    id: "plus", name: "Plus", monthly: 19, annual: 190, credits: 25, creditsPeriod: "month", seats: 1, kinds: BASIC, watermark: false, research: true,
     forWho: "Solo business owners",
-    features: ["25 credits a month", "Proposals, quotes and invoices", "Client view links with accept", "PDF and Word export, no watermark", "Clients and pipeline"],
+    features: ["25 credits a month", "Proposals, quotes and invoices", "Client view links with accept", "PDF and Word export, no watermark", "Research briefs with sources", "Clients and pipeline"],
   },
   {
-    id: "pro", name: "Pro", monthly: 49, annual: 490, credits: 75, creditsPeriod: "month", seats: 3, kinds: ALL, watermark: false, highlight: true,
+    id: "pro", name: "Pro", monthly: 49, annual: 490, credits: 75, creditsPeriod: "month", seats: 3, kinds: ALL, watermark: false, research: true, highlight: true,
     forWho: "Small teams and contractors",
     features: ["75 credits a month", "Everything in Plus", "Bids and tenders (technical and commercial)", "Financial projections", "Business plans and pitch decks", "3 users"],
   },
   {
-    id: "business", name: "Business", monthly: 99, annual: 990, credits: 150, creditsPeriod: "month", seats: 10, kinds: ALL, watermark: false,
+    id: "business", name: "Business", monthly: 99, annual: 990, credits: 150, creditsPeriod: "month", seats: 10, kinds: ALL, watermark: false, research: true,
     forWho: "Larger teams in oil & gas, construction and projects",
     features: ["150 credits a month", "Everything in Pro", "10 users", "Branded templates", "Priority support"],
   },
@@ -75,5 +77,5 @@ export function effectivePlan(plan: string, monthlyCredits: number, betaAllAcces
   return { ...p, credits: monthlyCredits, beta: false };
 }
 
-/** A credit is roughly one AI task: drafting a document or reading an uploaded file (reading a tender costs 2). */
-export const CREDIT_NOTE = "One credit drafts one document or reads one uploaded file. Reading a tender pack uses 2. Rewrites and calculations are free.";
+/** What a credit buys. */
+export const CREDIT_NOTE = "One credit drafts a Brief or Standard document or reads one uploaded file. Detailed drafts and tender packs use 2, research briefs use 3. Rewrites and calculations are free.";

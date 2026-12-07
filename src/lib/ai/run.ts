@@ -44,7 +44,7 @@ export async function embedBatch(texts: string[]) {
   return embeddings;
 }
 
-async function addUsage(jobId: string, u: Usage) {
+export async function addUsage(jobId: string, u: Usage) {
   const db = supabaseAdmin();
   const { data } = await db.from("ai_jobs").select("tokens_in, tokens_out, cost_usd").eq("id", jobId).single();
   await db.from("ai_jobs").update({

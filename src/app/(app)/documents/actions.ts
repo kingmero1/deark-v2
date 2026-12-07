@@ -13,6 +13,7 @@ import { GROUNDING_RULES, escapeTags, factsBlock } from "@/lib/ai/prompts";
 import { allowedNumbers, verifyParagraph } from "@/lib/ai/verify";
 import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
 import { effectivePlan } from "@/lib/plans";
+import { LENGTHS, lengthOf } from "@/lib/jobs/templates";
 
 const KINDS = ["proposal", "quote", "invoice", "projection", "business_plan", "pitch_deck", "tender"] as const;
 type Kind = (typeof KINDS)[number];
@@ -32,7 +33,10 @@ export async function createDocument(form: FormData) {
     audience: str(form.get("audience")), fundingAsk: str(form.get("funding_ask")), useOfFunds: str(form.get("use_of_funds")),
     projectionId: str(form.get("projection_id")), timeline: str(form.get("timeline")), notes: str(form.get("notes")),
     catalogItemIds: catalogItemIds.length ? catalogItemIds : undefined,
-  }).filter(([, v]) => v !== "" && v !== undefined));
+    length: str(form.get("length")) || undefined,
+    clientRequest: str(form.get("client_request")).slice(0, 30_000),
+    researchIds: form.getAll("research").map(String).filter(Boolean).slice(0, 5),
+  }).filter(([, v]) => v !== "" && v !== undefined && !(Array.isArray(v) && !v.length)));
 
   let number: string | null = null;
   if (kind === "quote" || kind === "invoice" || kind === "tender" || kind === "proposal") {
@@ -75,7 +79,7 @@ export async function createDocument(form: FormData) {
   let notice = "";
   if (DRAFTED.includes(kind)) {
     try {
-      await startJob("draft_document", { workspaceId: ws.id, userId: user.id, documentId: doc.id });
+      await startJob("draft_document", { workspaceId: ws.id, userId: user.id, documentId: doc.id, credits: LENGTHS[lengthOf(brief.length)].credits });
     } catch (e) {
       await supabase.from("documents").update({ status: "draft" }).eq("id", doc.id);
       if (!(e instanceof JobRefused)) throw e;
@@ -87,9 +91,10 @@ export async function createDocument(form: FormData) {
 
 export async function regenerate(docId: string) {
   const { supabase, ws, user } = await editorContext();
+  const { data: d } = await supabase.from("documents").select("brief").eq("id", docId).eq("workspace_id", ws.id).single();
   await supabase.from("documents").update({ status: "generating", content: { sections: [] } }).eq("id", docId).eq("workspace_id", ws.id);
   try {
-    await startJob("draft_document", { workspaceId: ws.id, userId: user.id, documentId: docId });
+    await startJob("draft_document", { workspaceId: ws.id, userId: user.id, documentId: docId, credits: LENGTHS[lengthOf((d?.brief as { length?: string })?.length)].credits });
   } catch (e) {
     await supabase.from("documents").update({ status: "draft" }).eq("id", docId);
     return { error: e instanceof Error ? e.message : "Could not start" };
