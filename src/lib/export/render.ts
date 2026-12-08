@@ -20,10 +20,25 @@ export type RenderInput = {
   projection?: Projection | null;
   fxRate?: number;
   envelope?: "technical" | "commercial";
+  /** Tender technical envelope: requirement-by-requirement compliance matrix (PDQS/001 §1.2). */
+  compliance?: { clause: string | null; text: string; mandatory: boolean; status: string; response: string | null }[];
 };
 
 type Para = { text: string; sources?: string[] };
-type Section = { id: string; heading: string; paragraphs: Para[]; bullets?: Para[]; gaps?: string[] };
+type Table = { title: string; columns: string[]; rows: { cells: string[]; sources?: string[] }[] };
+type Section = { id: string; heading: string; paragraphs: Para[]; bullets?: Para[]; gaps?: string[]; table?: Table };
+
+function tableHtml(t: Table) {
+  if (!t.rows.length) return "";
+  return `<table class="reg"><caption>${esc(t.title)}</caption><thead><tr>${t.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${t.rows.map((r) => `<tr>${t.columns.map((_, i) => `<td>${rich(r.cells[i] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+
+const STATUS_LABEL: Record<string, string> = { met: "Compliant", in_review: "Under review", gap: "Not yet addressed", not_applicable: "Not applicable" };
+function complianceHtml(rows: NonNullable<RenderInput["compliance"]>) {
+  if (!rows.length) return "";
+  return `<section><h2>Technical compliance matrix</h2>${tableHtml({ title: "Requirement-by-requirement response", columns: ["Clause", "Requirement", "Mandatory", "Status", "Our response"],
+    rows: rows.map((r) => ({ cells: [r.clause ?? "", r.text, r.mandatory ? "Yes" : "No", STATUS_LABEL[r.status] ?? r.status, r.response ?? ""] })) })}</section>`;
+}
 
 const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const color = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : "#011D4D");
@@ -62,6 +77,9 @@ function css(t: Template, brand: string) {
   mark.gap { background: #FDE68A; padding: 0 3px; border-radius: 2px; font-family: Inter, sans-serif; font-size: 9.5pt; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 10pt; font-variant-numeric: tabular-nums; }
   th { text-align: left; font-weight: 700; padding: 7px 6px; border-bottom: 2px solid ${brand}; }
+  table.reg { font-size: 9.5pt; page-break-inside: auto; } table.reg thead { display: table-header-group; } table.reg tr { page-break-inside: avoid; }
+  table.reg td { vertical-align: top; padding: 6px; border-bottom: 1px solid #E3E6EE; } table.reg th { background: #F4F6FA; }
+  table.reg caption { caption-side: top; text-align: left; font-weight: 700; font-size: 9.5pt; color: #5B6070; padding: 0 0 4px; }
   td { padding: 7px 6px; border-bottom: 1px solid #EEF0F5; vertical-align: top; }
   td.num, th.num { text-align: right; white-space: nowrap; }
   td .note { color: #5B6070; font-size: 9pt; }
@@ -80,7 +98,8 @@ function css(t: Template, brand: string) {
 function sectionsHtml(sections: Section[], deck: boolean) {
   return sections.map((s) => {
     const body = s.paragraphs.map((p) => `<p>${rich(p.text)}</p>`).join("") +
-      (s.bullets?.length ? `<ul>${s.bullets.map((b) => `<li>${rich(b.text)}</li>`).join("")}</ul>` : "");
+      (s.bullets?.length ? `<ul>${s.bullets.map((b) => `<li>${rich(b.text)}</li>`).join("")}</ul>` : "") +
+      (s.table ? tableHtml(s.table) : "");
     return deck
       ? `<section class="slide"><div class="kicker">${esc(s.heading)}</div>${s.paragraphs[0] ? `<h2>${rich(s.paragraphs[0].text)}</h2>` : ""}${s.paragraphs.slice(1).map((p) => `<p>${rich(p.text)}</p>`).join("")}${s.bullets?.length ? `<ul>${s.bullets.map((b) => `<li>${rich(b.text)}</li>`).join("")}</ul>` : ""}</section>`
       : `<section><h2>${esc(s.heading)}</h2>${body}</section>`;
@@ -141,6 +160,7 @@ export function renderDocumentHtml(input: RenderInput) {
 
   const body = [
     sections.length && !showBoq ? sectionsHtml(sections, doc.kind === "pitch_deck") : "",
+    doc.kind === "tender" && !showBoq && input.compliance ? complianceHtml(input.compliance) : "",
     isMoney || showBoq ? linesHtml(input) : "",
     input.projection && (doc.kind === "projection" || doc.kind === "business_plan") ? projectionHtml(input.projection, doc.currency) : "",
     isMoney && doc.terms ? `<div class="terms"><strong>Terms</strong><br>${esc(doc.terms).replace(/\n/g, "<br>")}</div>` : "",
@@ -171,7 +191,7 @@ export function findPrices(text: string) {
 }
 
 export function sectionsText(content: { sections?: Section[] } | null) {
-  return (content?.sections ?? []).flatMap((s) => [s.heading, ...s.paragraphs.map((p) => p.text), ...(s.bullets ?? []).map((b) => b.text)]).join("\n");
+  return (content?.sections ?? []).flatMap((s) => [s.heading, ...s.paragraphs.map((p) => p.text), ...(s.bullets ?? []).map((b) => b.text), ...(s.table?.rows ?? []).map((r) => r.cells.join(" | "))]).join("\n");
 }
 
 export function countGaps(content: { sections?: Section[] } | null) {

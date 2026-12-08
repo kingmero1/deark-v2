@@ -4,7 +4,21 @@ import { reviseSection, saveContent } from "@/app/(app)/documents/actions";
 import { cleanSection } from "@/lib/ai/cleanup";
 
 type Para = { text: string; sources: string[] };
-export type Section = { id: string; heading: string; paragraphs: Para[]; bullets: Para[]; gaps: string[] };
+type Table = { title: string; columns: string[]; rows: { cells: string[]; sources: string[] }[] };
+export type Section = { id: string; heading: string; paragraphs: Para[]; bullets: Para[]; gaps: string[]; table?: Table };
+
+function TableView({ t }: { t: Table }) {
+  if (!t.rows.length) return null;
+  return (
+    <div className="mb-4 overflow-x-auto font-sans">
+      <p className="mb-1 text-[13px] font-semibold text-muted">{t.title}</p>
+      <table className="w-full min-w-[520px] border-collapse text-[14px] leading-snug">
+        <thead><tr>{t.columns.map((c) => <th key={c} className="border-b-2 border-brand bg-canvas px-2 py-2 text-left font-semibold">{c}</th>)}</tr></thead>
+        <tbody>{t.rows.map((r, i) => <tr key={i} className="border-b border-line-2 align-top">{t.columns.map((_, j) => <td key={j} className="px-2 py-2"><Highlighted text={r.cells[j] ?? ""} /></td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
 
 function Highlighted({ text }: { text: string }) {
   const parts = text.split(/(\[needs info[^\]]*\])/gi);
@@ -70,6 +84,26 @@ export function ContentEditor({ docId, initial, readOnly, serif = true, factName
                   <input key={i} className="input" value={b.text} aria-label={`Bullet ${i + 1}`}
                     onChange={(e) => update(s.id, (x) => ({ ...x, bullets: x.bullets.map((q, j) => (j === i ? { ...q, text: e.target.value } : q)) }))} />
                 ))}
+                {s.table && (
+                  <div className="overflow-x-auto rounded-xl border border-line p-2">
+                    <p className="mb-1 text-[13px] font-semibold text-muted">{s.table.title}</p>
+                    <table className="w-full min-w-[560px] text-[14px]">
+                      <thead><tr>{s.table.columns.map((c) => <th key={c} className="px-1 py-1 text-left font-semibold">{c}</th>)}<th className="w-8" /></tr></thead>
+                      <tbody>
+                        {s.table.rows.map((r, i) => (
+                          <tr key={i}>
+                            {s.table!.columns.map((c, j) => (
+                              <td key={j} className="p-1"><textarea rows={2} className="textarea min-h-0 p-1.5 text-[14px]" aria-label={`${c}, row ${i + 1}`} value={r.cells[j] ?? ""}
+                                onChange={(e) => update(s.id, (x) => ({ ...x, table: { ...x.table!, rows: x.table!.rows.map((q, k) => (k === i ? { ...q, cells: x.table!.columns.map((_, m) => (m === j ? e.target.value : q.cells[m] ?? "")) } : q)) } }))} /></td>
+                            ))}
+                            <td className="p-1"><button type="button" aria-label={`Remove row ${i + 1}`} className="text-bad" onClick={() => update(s.id, (x) => ({ ...x, table: { ...x.table!, rows: x.table!.rows.filter((_, k) => k !== i) } }))}>✕</button></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <button type="button" className="btn-secondary btn-sm mt-1" onClick={() => update(s.id, (x) => ({ ...x, table: { ...x.table!, rows: [...x.table!.rows, { cells: x.table!.columns.map(() => ""), sources: [] }] } }))}>+ Row</button>
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <button type="button" className="btn-secondary btn-sm" onClick={() => update(s.id, (x) => ({ ...x, paragraphs: [...x.paragraphs, { text: "", sources: [] }] }))}>+ Paragraph</button>
                   <button type="button" className="btn-secondary btn-sm" onClick={() => update(s.id, (x) => ({ ...x, bullets: [...x.bullets, { text: "", sources: [] }] }))}>+ Bullet</button>
@@ -83,6 +117,7 @@ export function ContentEditor({ docId, initial, readOnly, serif = true, factName
                   </p>
                 ))}
                 {s.bullets.length > 0 && <ul className="mb-4 list-disc pl-6">{s.bullets.map((b, i) => <li key={i}><Highlighted text={b.text} /></li>)}</ul>}
+                {s.table && <TableView t={s.table} />}
               </>
             )}
             {!readOnly && s.gaps.length > 0 && (

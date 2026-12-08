@@ -14,6 +14,7 @@ import { allowedNumbers, verifyParagraph } from "@/lib/ai/verify";
 import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
 import { effectivePlan } from "@/lib/plans";
 import { LENGTHS, lengthOf } from "@/lib/jobs/templates";
+import { qualityFor } from "@/lib/quality/load";
 
 const KINDS = ["proposal", "quote", "invoice", "projection", "business_plan", "pitch_deck", "tender"] as const;
 type Kind = (typeof KINDS)[number];
@@ -110,6 +111,10 @@ const ContentSchema = z.object({
     paragraphs: z.array(z.object({ text: z.string(), sources: z.array(z.string()).default([]) })),
     bullets: z.array(z.object({ text: z.string(), sources: z.array(z.string()).default([]) })).default([]),
     gaps: z.array(z.string()).default([]),
+    table: z.object({
+      title: z.string(), columns: z.array(z.string()).max(8),
+      rows: z.array(z.object({ cells: z.array(z.string().max(2000)), sources: z.array(z.string()).default([]) })).max(80),
+    }).optional(),
   })),
 });
 
@@ -307,6 +312,9 @@ export async function sendDocument(docId: string, _: unknown, form: FormData) {
   const { supabase, ws, user } = await editorContext();
   const { data: doc } = await supabase.from("documents").select("*").eq("id", docId).eq("workspace_id", ws.id).single();
   if (!doc) return { error: "Document not found" };
+  // Critical quality failures (wrong totals, missing mandatory tender answers, prices in a technical envelope…) block sending.
+  const quality = await qualityFor(supabase, ws, docId);
+  if (quality?.criticals.length && form.get("override") !== "on") return { error: `Not ready to send: ${quality.criticals.map((c) => c.text).join(" ")} Fix these, or tick the box to confirm you've checked them.` };
   const gaps = countGaps(doc.content);
   if (gaps > 0 && form.get("waive") !== "on") return { error: `This document still has ${gaps} [needs info] gap${gaps === 1 ? "" : "s"}. Fix them, or tick the box to send anyway.` };
   if (doc.kind === "tender") {

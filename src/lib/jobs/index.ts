@@ -9,8 +9,9 @@ import { allowedNumbers, verifyParagraph } from "../ai/verify";
 import { cleanSection } from "../ai/cleanup";
 import { parseFile, cellText } from "./parse";
 import { batchPages, joinPages, splitSavedPages } from "./pages";
-import { DECK_SLIDES, PLAN_SECTIONS, PROPOSAL_SECTIONS, TENDER_TECH_SECTIONS, lengthOf, type SectionPlan } from "./templates";
-import { planOutline, sizeFixedPlan } from "./outline";
+import { DECK_SLIDES, lengthOf, type SectionPlan } from "./templates";
+import { planOutline, sizeFixedPlan, standardOutline } from "./outline";
+import { requiredTable, standardFor } from "../standards";
 import { researchContext, prepareResearch, runResearchPart, finishResearch } from "./research";
 import { runProjection, type Assumptions, type Scenario } from "../calc/projection";
 
@@ -42,7 +43,7 @@ export async function prepareJob(kind: JobKind, payload: JobPayload): Promise<nu
     const ctx = await draftContext(db, payload, { fresh: true });
     await progress(db, payload.jobId, 8, "Planning the outline");
     const outline = ctx.planned
-      ? await planOutline({ kind: ctx.doc.kind, title: ctx.doc.title, length: ctx.length, context: ctx.context, requirements: ctx.requirementLines, jobId: payload.jobId })
+      ? await planOutline({ kind: ctx.doc.kind, title: ctx.doc.title, length: ctx.length, context: ctx.context, requirements: ctx.requirementLines, standard: ctx.standard!, jobId: payload.jobId })
       : ctx.plan;
     await db.from("documents").update({ content: { sections: [], outline }, status: "generating" }).eq("id", ctx.doc.id);
     return outline.length;
@@ -160,13 +161,19 @@ const SectionSchema = z.object({
   })),
   bullets: z.array(z.object({ text: z.string(), sources: z.array(z.string()) })).describe("Optional list items; empty if not needed"),
   gaps: z.array(z.string()).describe("Missing information the user should add"),
+  tableRows: z.array(z.object({
+    cells: z.array(z.string()).describe("One cell per column, in column order"),
+    sources: z.array(z.string()).describe("Ids of the facts, BRIEF, REQ or research this row relies on"),
+  })).describe("Rows of the section's table when one is asked for; otherwise an empty list"),
 });
 
+export type SectionTable = { title: string; columns: string[]; rows: { cells: string[]; sources: string[] }[] };
 export type DocSection = {
   id: string; heading: string;
   paragraphs: { text: string; sources: string[] }[];
   bullets: { text: string; sources: string[] }[];
   gaps: string[];
+  table?: SectionTable;
 };
 
 /** Everything a section needs. Rebuilt per step so each step stands alone (and can be retried). */
@@ -211,13 +218,11 @@ async function draftContext(db: Db, { workspaceId, documentId }: JobPayload, opt
   }
   const requirementLines = requirements.map((r) => `- ${r.clause ?? ""} ${escapeTags(r.text)}`);
 
-  // Proposals and tenders get an outline planned for the job; plans and decks keep their standard structure.
+  // Proposals, tenders and business plans follow their PDQS standard, planned for the job; decks keep a fixed structure.
   const length = lengthOf(brief.length);
-  const planned = doc.kind === "proposal" || doc.kind === "tender";
-  const fixed: SectionPlan[] =
-    doc.kind === "business_plan" ? sizeFixedPlan(PLAN_SECTIONS(String(brief.audience ?? "lender")), length)
-    : doc.kind === "pitch_deck" ? sizeFixedPlan(DECK_SLIDES, length, 60)
-    : sizeFixedPlan(doc.kind === "tender" ? TENDER_TECH_SECTIONS : PROPOSAL_SECTIONS, length);
+  const standard = standardFor(doc.kind, brief, length);
+  const planned = !!standard;
+  const fixed: SectionPlan[] = standard ? standardOutline(standard, length) : sizeFixedPlan(DECK_SLIDES, length, 60);
   const saved = (doc.content as { outline?: SectionPlan[] } | null)?.outline;
   const plan: SectionPlan[] = !opts.fresh && saved?.length ? saved : fixed;
 
@@ -248,14 +253,15 @@ async function draftContext(db: Db, { workspaceId, documentId }: JobPayload, opt
     : doc.kind === "pitch_deck" ? "\nThis is a slide: return one short headline sentence as the first paragraph and 3–4 short bullets." : "";
   const tone = brief.tone ? `\nTone: ${String(brief.tone)}.` : "";
 
-  return { doc, plan, planned, length, requirementLines, context, validIds, allowed, factIdMap, extraRules, tone };
+  return { doc, plan, planned, standard, length, requirementLines, context, validIds, allowed, factIdMap, extraRules, tone };
 }
 
 async function draftSection(db: Db, payload: JobPayload, part: number, parts: number) {
   const { jobId } = payload;
-  const { doc, plan, context, validIds, allowed, factIdMap, extraRules, tone } = await draftContext(db, payload);
+  const { doc, plan, standard, length, context, validIds, allowed, factIdMap, extraRules, tone } = await draftContext(db, payload);
   const s = plan[part];
   if (!s) return;
+  const tableSpec = requiredTable(standard, s.id, length);
   await progress(db, jobId, 10 + Math.round((part / parts) * 85), `Writing ${s.heading}`);
   // What earlier sections said, so this one adds something new instead of repeating them.
   const { data: soFar } = await db.from("documents").select("content").eq("id", doc.id).single();
@@ -266,7 +272,9 @@ async function draftSection(db: Db, payload: JobPayload, part: number, parts: nu
   const { output } = await aiObject({
     task: "draft", schema: SectionSchema, jobId,
     system: GROUNDING_RULES + extraRules + tone,
-    prompt: `${context}\n\n<outline>\n${escapeTags(outlineText)}\n</outline>${earlier ? `\n\n<earlier_sections>\n${escapeTags(earlier)}\n</earlier_sections>` : ""}\n\nWrite the section "${s.heading}" of a ${doc.kind.replace("_", " ")} titled "${escapeTags(doc.title)}".\nGuidance: ${s.guidance}\nLength: about ${s.words ?? 220} words. Paragraphs of 2–5 sentences; use bullets where a list reads better. Be specific to this client and job; leave out anything that belongs to another section in the outline.`,
+    prompt: `${context}\n\n<outline>\n${escapeTags(outlineText)}\n</outline>${earlier ? `\n\n<earlier_sections>\n${escapeTags(earlier)}\n</earlier_sections>` : ""}\n\nWrite the section "${s.heading}" of a ${doc.kind.replace("_", " ")} titled "${escapeTags(doc.title)}".\nGuidance: ${s.guidance}\nLength: about ${s.words ?? 220} words. Paragraphs of 2–5 sentences; use bullets where a list reads better. Be specific to this client and job; leave out anything that belongs to another section in the outline.${tableSpec
+      ? `\nThis section MUST include the table "${tableSpec.title}" in tableRows, with exactly these columns in order: ${tableSpec.columns.join(" | ")}. ${tableSpec.guidance}${tableSpec.factsOnly ? " Every row must cite the fact it comes from in sources; never add a row without one." : ""} The paragraphs introduce and explain the table; do not repeat its rows in prose.`
+      : "\nReturn an empty tableRows list."}`,
   });
   let unsupported = 0, untraced = 0;
   const fix = (p: { text: string; sources: string[] }) => {
@@ -276,7 +284,20 @@ async function draftSection(db: Db, payload: JobPayload, part: number, parts: nu
     untraced += v.untraced.length;
     return { text: v.text, sources: v.sources.map((sid) => factIdMap.get(sid) ?? sid) };
   };
-  const section: DocSection = cleanSection({ id: s.id, heading: s.heading, paragraphs: output.paragraphs.map(fix), bullets: output.bullets.map(fix), gaps: output.gaps });
+  let table: SectionTable | undefined;
+  if (tableSpec) {
+    const n = tableSpec.columns.length;
+    const rows = output.tableRows
+      .map((r) => {
+        const cells = [...r.cells.slice(0, n), ...Array<string>(Math.max(0, n - r.cells.length)).fill("")].map((c) => fix({ text: c, sources: r.sources }).text);
+        const sources = [...new Set(r.sources.filter((id) => validIds.has(id)))].map((sid) => factIdMap.get(sid) ?? sid);
+        return { cells, sources, fromFact: r.sources.some((id) => factIdMap.has(id)) };
+      })
+      .filter((r) => r.cells.some((c) => c.trim()) && (!tableSpec.factsOnly || r.fromFact))
+      .map(({ cells, sources }) => ({ cells, sources }));
+    table = { title: tableSpec.title, columns: tableSpec.columns, rows };
+  }
+  const section: DocSection = cleanSection({ id: s.id, heading: s.heading, paragraphs: output.paragraphs.map(fix), bullets: output.bullets.map(fix), gaps: output.gaps, ...(table ? { table } : {}) });
   // Save as we go so the editor shows sections arriving; replacing by id keeps a retried step from duplicating.
   const { data: cur } = await db.from("documents").select("content").eq("id", doc.id).single();
   const prev = (cur?.content ?? {}) as { sections?: DocSection[]; check?: { unsupported: number; untraced: number } };

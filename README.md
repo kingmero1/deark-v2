@@ -117,3 +117,11 @@ Plans live in `src/lib/plans.ts` (Free $0 · Plus $19 · Pro $49 · Business $99
 - **Ask box** (`src/components/ask-box.tsx`, `src/app/(app)/assistant-actions.ts`): the user types or speaks a request; a fast model picks the workflow (`src/lib/assistant.ts`) and shows a short plan with one Start button. Documents open a prefilled brief; research starts directly. If the model is unavailable, a keyword router takes over. Free to use, rate-limited per user.
 - **Voice** (`/api/transcribe`): the browser records and converts to 16 kHz WAV; `TRANSCRIBE_PROVIDER` picks OpenAI (default) or Wispr Flow (`WISPR_API_KEY`). Up to 3 minutes per recording.
 - **Daily briefing** (`src/lib/briefing.ts`): tenders closing within 21 days, overdue invoices, quotes opened but unanswered, sent documents with no reply, due pipeline steps, finished research and facts to confirm. Built from the database, no AI call.
+
+## Document standards and quality checks (PDQS)
+
+- **Standards** (`docs/standards/PDQS.md`, structured in `src/lib/standards/`): PDQS/001 business proposal, PDQS/010 tender technical proposal, PDQS/002 business plans (lean, standard, bankable, investor). Each lists mandatory and optional sections (some mandatory only from Standard length up), and the tables a section must contain (scope matrix, schedule, risk register, deliverables register, personnel plan, equipment schedule, RACI, inspection and test plan, SWOT, competitor benchmark, roadmap, use of funds, relevant experience).
+- **Planning:** the outline planner must include every mandatory section; missing ones are added in the standard's position, and closing sections are kept last.
+- **Tables** are structured data (`section.table`), editable in the editor and rendered in exports. "Relevant experience" rows must cite a confirmed fact; unsourced rows are dropped.
+- **Tender exports** add a live technical compliance matrix from the extracted requirements.
+- **Quality score** (`src/lib/quality/`, PDQS/014): automatic checks give a score, a readiness level (Incomplete → Premium quality) and issues to fix. Critical failures — a quotation total that doesn't match its lines, no line items or customer, an unanswered mandatory tender requirement, prices in a technical envelope — block sending unless the user confirms they've checked them.

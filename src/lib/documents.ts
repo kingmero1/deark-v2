@@ -17,6 +17,9 @@ export async function loadRenderInput(db: SupabaseClient, workspaceId: string, d
       : Promise.resolve({ data: null }),
     doc.kind === "tender" ? db.from("tenders").select("fx_rate").eq("document_id", docId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  const { data: compliance } = doc.kind === "tender" && envelope !== "commercial"
+    ? await db.from("requirements").select("clause, text, mandatory, status, response").eq("document_id", docId).eq("workspace_id", workspaceId).eq("envelope", "technical").order("created_at")
+    : { data: null };
   return {
     doc: { ...doc, discount_pct: Number(doc.discount_pct) },
     workspace: { name: ws?.name ?? "", brand_color: ws?.brand_color ?? "#011D4D", vat_rate: Number(ws?.vat_rate ?? 0), tax_label: ws?.tax_label ?? "Tax", address: ws?.address, phone: ws?.phone, email: ws?.email, website: ws?.website, logoUrl: doc.show_logo === false ? null : await logoDataUrl(db, workspaceId, ws?.logo_path), watermark: effectivePlan(ws?.plan ?? "free", ws?.monthly_ai_credits ?? 0).watermark },
@@ -25,6 +28,7 @@ export async function loadRenderInput(db: SupabaseClient, workspaceId: string, d
     projection: fm.data ? runProjection(fm.data.assumptions as Assumptions, fm.data.scenario as Scenario) : null,
     fxRate: tender.data ? Number(tender.data.fx_rate) : undefined,
     envelope,
+    compliance: compliance ?? undefined,
   };
 }
 

@@ -7,6 +7,8 @@ import { ContentEditor, type Section } from "@/components/content-editor";
 import { LinesEditor } from "@/components/lines-editor";
 import { DraftProgress } from "@/components/draft-progress";
 import { SendPanel } from "@/components/send-panel";
+import { QualityPanel } from "@/components/quality-panel";
+import { qualityFor } from "@/lib/quality/load";
 import { Uploader } from "@/components/uploader";
 import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
 import { runProjection, DEFAULT_ASSUMPTIONS, type Assumptions, type Scenario } from "@/lib/calc/projection";
@@ -33,6 +35,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const hasText = ["proposal", "business_plan", "pitch_deck", "tender"].includes(doc.kind);
   const generating = doc.status === "generating";
   const { data: lastJob } = await supabase.from("ai_jobs").select("status, error").eq("document_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const quality = generating ? null : await qualityFor(supabase, ws, id);
 
   return (
     <div className="mx-auto flex max-w-[1360px] flex-col gap-5">
@@ -77,6 +80,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 lg:max-w-[380px]">
+          {quality && <QualityPanel q={quality} />}
           <section className="card flex flex-col gap-3 p-5" aria-labelledby="exp-h">
             <h2 id="exp-h" className="font-display text-lg font-bold">Export</h2>
             {editable && (
@@ -119,7 +123,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </section>
 
           {editable && doc.kind !== "projection" && doc.kind !== "tender" && (
-            <SendPanel docId={id} gaps={gaps} defaultTo={client?.email ?? ""}
+            <SendPanel docId={id} gaps={gaps} blockers={quality?.criticals.map((c) => c.text) ?? []} defaultTo={client?.email ?? ""}
               defaultMessage={`Dear ${client?.name ?? "Sir/Madam"},\n\nPlease find our ${DOC_KIND_LABEL[doc.kind].toLowerCase()} “${doc.title}”${doc.number ? ` (${doc.number})` : ""}. You can read it, download it and accept it online from the link below.\n\nKind regards,\n${ws.name}`} />
           )}
 
