@@ -4,8 +4,8 @@ import { effectivePlan } from "@/lib/plans";
 
 export const metadata = { title: "New document" };
 
-export default async function NewDocumentPage({ searchParams }: { searchParams: Promise<{ kind?: string; client?: string; research?: string }> }) {
-  const { kind, client, research: preResearch } = await searchParams;
+export default async function NewDocumentPage({ searchParams }: { searchParams: Promise<{ kind?: string; client?: string; research?: string; title?: string; need?: string }> }) {
+  const { kind, client, research: preResearch, title, need } = await searchParams;
   const { supabase, ws } = await requireWorkspace();
   const [{ data: clients }, { data: catalog }, { data: projections }, { count: facts }, { data: research }] = await Promise.all([
     supabase.from("clients").select("id, name").eq("workspace_id", ws.id).order("name"),
@@ -21,7 +21,7 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
         <h1 className="page-title">New document</h1>
         <p className="mt-1 text-[17px] text-muted">Pick a type and answer a few questions. Drafts are built from your {facts ?? 0} confirmed business facts.</p>
       </header>
-      <NewDocumentForm initialKind={kind ?? "proposal"} clientId={client} clients={clients ?? []} catalog={(catalog ?? []).map((c) => ({ ...c, price: Number(c.price) }))} projections={projections ?? []} currency={ws.currency} factCount={facts ?? 0} allowedKinds={plan.kinds} canResearch={plan.research} initialResearch={preResearch}
+      <NewDocumentForm initialKind={kind ?? "proposal"} clientId={client} clients={clients ?? []} catalog={(catalog ?? []).map((c) => ({ ...c, price: Number(c.price) }))} projections={projections ?? []} currency={ws.currency} factCount={facts ?? 0} allowedKinds={plan.kinds} canResearch={plan.research} initialResearch={preResearch} initialTitle={title?.slice(0, 120)} initialNeed={need?.slice(0, 1500)}
         research={(research ?? []).map((r) => ({ id: r.id, title: r.title, kind: r.kind, date: r.refreshed_at ? new Date(r.refreshed_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "" }))} />
     </div>
   );

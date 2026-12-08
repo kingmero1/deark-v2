@@ -17,6 +17,8 @@ type Props = {
   research: { id: string; title: string; kind: string; date: string }[];
   canResearch: boolean;
   initialResearch?: string;
+  initialTitle?: string;
+  initialNeed?: string;
 };
 
 function Submit({ kind }: { kind: string }) {
@@ -27,7 +29,7 @@ function Submit({ kind }: { kind: string }) {
 
 export function NewDocumentForm(p: Props) {
   const [kind, setKind] = useState(TYPES.some(([k]) => k === p.initialKind) && p.allowedKinds.includes(p.initialKind) ? p.initialKind : "proposal");
-  const [need, setNeed] = useState("");
+  const [need, setNeed] = useState(p.initialNeed ?? "");
   const [picked, setPicked] = useState<string[]>([]);
   const [budget, setBudget] = useState("");
   const [length, setLength] = useState<DocLength>("standard");
@@ -63,7 +65,7 @@ export function NewDocumentForm(p: Props) {
 
       <div className="flex flex-wrap items-start gap-5">
         <div className="card flex min-w-0 flex-[999_1_480px] flex-col gap-5 p-6">
-          <label className="label">Title<input name="title" className="input" placeholder="e.g. Solar power for a rural health clinic" /></label>
+          <label className="label">Title<input name="title" className="input" defaultValue={p.initialTitle} placeholder="e.g. Solar power for a rural health clinic" /></label>
           {kind !== "projection" && (
             <label className="label">Client {kind === "pitch_deck" || kind === "business_plan" ? <span className="hint">Optional</span> : null}
               <select name="client_id" className="input" defaultValue={p.clientId ?? ""}>

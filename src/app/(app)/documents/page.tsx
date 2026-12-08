@@ -5,11 +5,14 @@ import { KIND_COLOR, StatusPill } from "@/components/status";
 
 export const metadata = { title: "Documents" };
 
-export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
-  const { kind } = await searchParams;
+export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ kind?: string; view?: string }> }) {
+  const { kind, view } = await searchParams;
+  const followUp = view === "follow-up";
   const { supabase, ws } = await requireWorkspace();
   let q = supabase.from("documents").select("id, title, kind, status, number, totals, updated_at, clients(name)").eq("workspace_id", ws.id).order("updated_at", { ascending: false }).limit(200);
   if (kind && DOC_KIND_LABEL[kind]) q = q.eq("kind", kind);
+  // Sent or viewed with no answer yet, and overdue invoices.
+  if (followUp) q = q.in("kind", ["proposal", "quote", "invoice", "tender"]).in("status", ["sent", "viewed", "overdue"]).order("updated_at", { ascending: true });
   const { data: docs } = await q;
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">
@@ -18,7 +21,8 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
         <Link href="/documents/new" className="btn-primary">+ New document</Link>
       </header>
       <nav aria-label="Filter by type" className="flex flex-wrap gap-2">
-        <Link href="/documents" className={`btn-sm btn ${!kind ? "bg-ink text-white" : "border border-line bg-white"}`}>All</Link>
+        <Link href="/documents" className={`btn-sm btn ${!kind && !followUp ? "bg-ink text-white" : "border border-line bg-white"}`}>All</Link>
+        <Link href="/documents?view=follow-up" className={`btn-sm btn ${followUp ? "bg-ink text-white" : "border border-line bg-white"}`}>Needs follow-up</Link>
         {Object.entries(DOC_KIND_LABEL).map(([k, l]) => (
           <Link key={k} href={`/documents?kind=${k}`} className={`btn-sm btn ${kind === k ? "bg-ink text-white" : "border border-line bg-white"}`}>{l}</Link>
         ))}

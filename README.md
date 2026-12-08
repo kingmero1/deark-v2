@@ -111,3 +111,9 @@ Plans live in `src/lib/plans.ts` (Free $0 · Plus $19 · Pro $49 · Business $99
 - **Two content rules** (`src/lib/ai/prompts.ts`): claims about the company must come from confirmed facts, the brief, the client's request, the price list or research; approach and expertise may draw on industry knowledge, without invented figures.
 - **Client request:** proposals take the client's pasted RFQ, email or scope (`brief.clientRequest`).
 - **Research engine** (`src/lib/jobs/research.ts`, `/research`): OpenAI web search, then a structured brief with numbered citations. 3 credits; Plus plan and above. Drafts can use up to 5 briefs (`brief.researchIds`), cited as R1…R5.
+
+## Home screen
+
+- **Ask box** (`src/components/ask-box.tsx`, `src/app/(app)/assistant-actions.ts`): the user types or speaks a request; a fast model picks the workflow (`src/lib/assistant.ts`) and shows a short plan with one Start button. Documents open a prefilled brief; research starts directly. If the model is unavailable, a keyword router takes over. Free to use, rate-limited per user.
+- **Voice** (`/api/transcribe`): the browser records and converts to 16 kHz WAV; `TRANSCRIBE_PROVIDER` picks OpenAI (default) or Wispr Flow (`WISPR_API_KEY`). Up to 3 minutes per recording.
+- **Daily briefing** (`src/lib/briefing.ts`): tenders closing within 21 days, overdue invoices, quotes opened but unanswered, sent documents with no reply, due pipeline steps, finished research and facts to confirm. Built from the database, no AI call.

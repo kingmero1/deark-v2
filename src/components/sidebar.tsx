@@ -6,7 +6,7 @@ import { Logo } from "./logo";
 import { signOut } from "@/app/login/actions";
 
 const NAV = [
-  ["/dashboard", "Dashboard", "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10"],
+  ["/dashboard", "Home", "M3 12l9-8 9 8M5 10v10h5v-6h4v6h5V10"],
   ["/documents", "Documents", "M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9zM14 3v6h6M8 13h8M8 17h5"],
   ["/research", "Research", "M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35M8 11h6M11 8v6"],
   ["/tenders", "Bids & tenders", "M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"],
