@@ -191,7 +191,8 @@ export function findPrices(text: string) {
 }
 
 export function sectionsText(content: { sections?: Section[] } | null) {
-  return (content?.sections ?? []).flatMap((s) => [s.heading, ...s.paragraphs.map((p) => p.text), ...(s.bullets ?? []).map((b) => b.text), ...(s.table?.rows ?? []).map((r) => r.cells.join(" | "))]).join("\n");
+  const list = Array.isArray(content?.sections) ? content.sections : [];
+  return list.flatMap((s) => [s?.heading ?? "", ...(s?.paragraphs ?? []).map((p) => p?.text ?? ""), ...(s?.bullets ?? []).map((b) => b?.text ?? ""), ...(s?.table?.rows ?? []).map((r) => (r?.cells ?? []).join(" | "))]).join("\n");
 }
 
 export function countGaps(content: { sections?: Section[] } | null) {

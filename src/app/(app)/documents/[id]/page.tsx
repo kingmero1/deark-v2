@@ -7,6 +7,7 @@ import { ContentEditor, type Section } from "@/components/content-editor";
 import { LinesEditor } from "@/components/lines-editor";
 import { DraftProgress } from "@/components/draft-progress";
 import { SendPanel } from "@/components/send-panel";
+import { ShareButtons } from "@/components/share-buttons";
 import { QualityPanel } from "@/components/quality-panel";
 import { qualityFor } from "@/lib/quality/load";
 import { Uploader } from "@/components/uploader";
@@ -35,7 +36,8 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const hasText = ["proposal", "business_plan", "pitch_deck", "tender"].includes(doc.kind);
   const generating = doc.status === "generating";
   const { data: lastJob } = await supabase.from("ai_jobs").select("status, error").eq("document_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const quality = generating ? null : await qualityFor(supabase, ws, id);
+  // The score is advisory: if it fails, show the document without it rather than an error page.
+  const quality = generating ? null : await qualityFor(supabase, ws, id).catch((e) => { console.error("quality check failed", id, e); return null; });
 
   return (
     <div className="mx-auto flex max-w-[1360px] flex-col gap-5">
@@ -118,6 +120,14 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                   <a className="btn-secondary btn-sm" href={`/documents/${id}/export?format=doc`}>Word</a>
                   <a className="btn-secondary btn-sm" href={`/documents/${id}/export?format=html`} target="_blank" rel="noreferrer">Preview</a>
                 </>
+              )}
+              {doc.kind !== "tender" && !generating && (
+                <ShareButtons
+                  pdfUrl={`/documents/${id}/export?format=pdf`}
+                  fileName={`${doc.number ?? ""} ${doc.title}`.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 80) || "document"}
+                  title={doc.title}
+                  link={doc.kind !== "projection" && doc.share_token && process.env.APP_URL ? `${process.env.APP_URL}/d/${doc.share_token}` : null}
+                />
               )}
             </div>
           </section>
