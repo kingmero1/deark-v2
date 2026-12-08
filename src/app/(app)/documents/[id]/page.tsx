@@ -5,7 +5,7 @@ import { DOC_KIND_LABEL, money, compactMoney, shortDate } from "@/lib/format";
 import { StatusPill } from "@/components/status";
 import { ContentEditor, type Section } from "@/components/content-editor";
 import { LinesEditor } from "@/components/lines-editor";
-import { GeneratingWatch } from "@/components/generating-watch";
+import { DraftProgress } from "@/components/draft-progress";
 import { SendPanel } from "@/components/send-panel";
 import { Uploader } from "@/components/uploader";
 import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
@@ -36,7 +36,6 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
   return (
     <div className="mx-auto flex max-w-[1360px] flex-col gap-5">
-      {generating && <GeneratingWatch docId={id} />}
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <Link href="/documents" className="text-sm font-semibold text-brand">← Documents</Link>
@@ -52,19 +51,14 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       </header>
 
       {notice && <div role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-warn">{notice.slice(0, 200)} Your brief is saved — use Regenerate when you&apos;re ready.</div>}
-      {generating && (
-        <div role="status" className="flex items-center gap-3 rounded-xl border border-[#b3d1fb] bg-brand-soft px-4 py-3 text-brand-ink">
-          <span className="h-3 w-3 animate-pulse rounded-full bg-brand" />
-          Writing your draft from confirmed facts — {sections.length} section{sections.length === 1 ? "" : "s"} done. You can leave this page; it keeps going.
-        </div>
-      )}
+      {generating && <DraftProgress docId={id} />}
       {lastJob?.status === "failed" && !generating && sections.length === 0 && (
         <div role="alert" className="rounded-xl bg-bad-soft px-4 py-3 text-bad">The draft could not be generated: {lastJob.error?.slice(0, 200)}. Your brief is saved — try Regenerate.</div>
       )}
 
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-5">
-          {(doc.kind === "proposal" || doc.kind === "business_plan" || doc.kind === "pitch_deck") && (
+          {(doc.kind === "proposal" || doc.kind === "business_plan" || doc.kind === "pitch_deck") && !(generating && sections.length === 0) && (
             <ContentEditor key={`${doc.updated_at}`} docId={id} initial={sections} readOnly={!editable || generating} serif={doc.kind !== "pitch_deck"} factNames={factNames} />
           )}
           {doc.kind === "business_plan" && doc.brief?.projectionId && <p className="text-sm text-muted">Financial tables come from the linked <Link className="text-brand" href={`/documents/${doc.brief.projectionId}`}>projection</Link> and appear in the export.</p>}
