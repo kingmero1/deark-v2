@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   // Clean PDF for the client: the document only, no accept bar, no browser headers.
   if (url.searchParams.get("format") === "pdf") {
     const html = renderDocumentHtml(input);
-    const pdf = await htmlToPdf(html).catch(() => null);
+    const pdf = await htmlToPdf(html).catch((e) => { console.error("PDF service failed:", e?.message ?? e); return null; });
     const name = `${input.doc.number ?? ""} ${input.doc.title}`.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 80) || "document";
     if (pdf) return new NextResponse(pdf, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}.pdf"`, "X-Robots-Tag": "noindex" } });
     return new NextResponse(html.replace("</body>", "<script>window.onload=()=>window.print()</script></body>"), { headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex" } });

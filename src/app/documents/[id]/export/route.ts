@@ -61,7 +61,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return new NextResponse(html, { headers: { "Content-Type": "application/msword", "Content-Disposition": `attachment; filename="${name}.doc"` } });
   }
   if (format === "pdf") {
-    const pdf = await htmlToPdf(html).catch(() => null);
+    const pdf = await htmlToPdf(html).catch((e) => { console.error("PDF service failed:", e?.message ?? e); return null; });
     if (pdf) return new NextResponse(pdf, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${name}.pdf"` } });
     // No PDF service configured: open the print dialog instead.
     return new NextResponse(html.replace("</body>", "<script>window.onload=()=>window.print()</script></body>"), { headers: { "Content-Type": "text/html; charset=utf-8" } });
