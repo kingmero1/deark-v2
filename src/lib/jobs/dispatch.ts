@@ -30,7 +30,7 @@ export async function checkRate(workspaceId: string, userId: string) {
 export async function chargeCredits(workspaceId: string, cost: number) {
   if (cost <= 0) return;
   const db = supabaseAdmin();
-  const { data: ws } = await db.from("workspaces").select("id, plan, monthly_ai_credits").eq("id", workspaceId).single();
+  const { data: ws } = await db.from("workspaces").select("id, plan, monthly_ai_credits, trial_ends_at").eq("id", workspaceId).single();
   if (!ws) throw new JobRefused("Workspace not found.");
   const status = await creditStatus(db, ws);
   if (status.used + cost > status.total) {

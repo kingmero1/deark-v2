@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireWorkspace } from "@/lib/workspace";
+import { requireWorkspace, trialDaysLeft } from "@/lib/workspace";
 import { creditStatus } from "@/lib/credits";
 import { CREDIT_NOTE, KIND_LABEL, planById, planFor, type DocKind } from "@/lib/plans";
 import { PricingCards } from "@/components/pricing-cards";
@@ -11,6 +11,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const { supabase, ws } = await requireWorkspace();
   const credits = await creditStatus(supabase, ws);
   const current = planById(ws.plan);
+  const trialDays = trialDaysLeft(ws);
+  const trialEnded = ws.plan_source === "trial" && !trialDays && ws.plan === "free";
   const needKind = need && need in KIND_LABEL ? (need as DocKind) : null;
   const pct = credits.total ? Math.min(100, Math.round((credits.used / credits.total) * 100)) : 0;
 
@@ -32,10 +34,19 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         </div>
       )}
 
+      {trialDays ? (
+        <div role="status" className="rounded-2xl border border-[#b3d1fb] bg-brand-soft p-5 text-brand-ink">
+          <strong>You&apos;re on a free 30-day Business trial — {trialDays} day{trialDays === 1 ? "" : "s"} left.</strong> Every feature is on. When it ends you move to the Free plan unless you upgrade; your documents stay.
+        </div>
+      ) : trialEnded ? (
+        <div role="status" className="rounded-2xl border border-[#f5d48a] bg-warn-soft p-5 text-warn">
+          <strong>Your Business trial has ended</strong> and you&apos;re now on Free. Your documents, clients and research are all still here. Upgrade to keep drafting, researching and bidding.
+        </div>
+      ) : null}
       <section className="card flex flex-wrap items-center gap-6 p-6" aria-label="Current plan">
         <div className="min-w-48">
           <div className="text-sm text-muted">Current plan</div>
-          <div className="font-display text-2xl font-extrabold">{current.name}{credits.plan.beta && <span className="pill ml-2 bg-brand-soft align-middle text-brand-ink">Beta: all features on</span>}</div>
+          <div className="font-display text-2xl font-extrabold">{current.name}{trialDays ? <span className="pill ml-2 bg-brand-soft align-middle text-brand-ink">Trial</span> : null}{credits.plan.beta && <span className="pill ml-2 bg-brand-soft align-middle text-brand-ink">Beta: all features on</span>}</div>
         </div>
         <div className="min-w-64 flex-1">
           <div className="flex justify-between text-sm"><span className="font-semibold">{credits.plan.creditsPeriod === "once" ? "Free credits" : "Credits this month"}</span><span className="tabular-nums text-muted">{credits.used} of {credits.total} used</span></div>
@@ -45,7 +56,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       </section>
 
       <PricingCards current={current.id} mode="contact" />
-      <p className="text-center text-sm text-muted">Online upgrades and local payments are coming soon. During the beta, contact the DEARK AI team to change your plan.</p>
+      <p className="text-center text-sm text-muted">Online upgrades and local payments are coming soon. Until then, contact the DEARK AI team to upgrade.</p>
     </div>
   );
 }

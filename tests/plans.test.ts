@@ -26,3 +26,14 @@ describe("plans", () => {
     expect(beta.credits).toBe(150);
   });
 });
+
+describe("trial", () => {
+  it("counts days left only while a trial runs", async () => {
+    const { trialDaysLeft } = await import("../src/lib/workspace");
+    const now = Date.parse("2026-12-09T12:00:00Z");
+    expect(trialDaysLeft({ plan_source: "trial", trial_ends_at: "2027-01-08T12:00:00Z" }, now)).toBe(30);
+    expect(trialDaysLeft({ plan_source: "trial", trial_ends_at: "2026-12-09T13:00:00Z" }, now)).toBe(1);
+    expect(trialDaysLeft({ plan_source: "trial", trial_ends_at: "2026-12-01T00:00:00Z" }, now)).toBeNull();
+    expect(trialDaysLeft({ plan_source: "paid", trial_ends_at: "2027-01-08T12:00:00Z" }, now)).toBeNull();
+  });
+});

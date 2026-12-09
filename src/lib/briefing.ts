@@ -10,7 +10,7 @@ const daysUntil = (iso: string, now: number) => Math.ceil((Date.parse(iso) - now
 const total = (t: unknown) => Number((t as { total?: number } | null)?.total ?? 0);
 
 /** A short, personal briefing built from the workspace's own data. No AI call, so it's instant and free. */
-export async function buildBriefing(db: SupabaseClient, ws: { id: string; currency: string }) {
+export async function buildBriefing(db: SupabaseClient, ws: { id: string; currency: string; plan_source?: string; trial_ends_at?: string | null }) {
   const now = Date.now();
   const today = new Date().toISOString().slice(0, 10);
   const [tenders, waiting, invoices, deals, pending, research] = await Promise.all([
@@ -67,6 +67,11 @@ export async function buildBriefing(db: SupabaseClient, ws: { id: string; curren
   }
   for (const r of research.data ?? []) items.push({ tone: "info", text: `Your research "${r.title}" is ready.`, href: `/research/${r.id}`, action: "Read" });
   if ((pending.count ?? 0) > 0) items.push({ tone: "info", text: `${pending.count} new business fact${pending.count === 1 ? "" : "s"} from your uploads need${pending.count === 1 ? "s" : ""} confirming before drafts can use ${pending.count === 1 ? "it" : "them"}.`, href: "/profile", action: "Confirm" });
+
+  if (ws.plan_source === "trial" && ws.trial_ends_at) {
+    const left = daysUntil(ws.trial_ends_at, now);
+    if (left > 0 && left <= 7) items.push({ tone: left <= 3 ? "urgent" : "info", text: `Your Business trial ends in ${left} day${left === 1 ? "" : "s"}. After that you move to the Free plan.`, href: "/settings/plan", action: "See plans" });
+  }
 
   const order = { urgent: 0, money: 1, info: 2 } as const;
   items.sort((a, b) => order[a.tone] - order[b.tone]);

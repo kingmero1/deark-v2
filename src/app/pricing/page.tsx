@@ -3,7 +3,7 @@ import { Logo } from "@/components/logo";
 import { PricingCards } from "@/components/pricing-cards";
 import { PricingFaq } from "@/components/pricing-faq";
 
-export const metadata = { title: "Pricing", description: "Simple plans for proposals, quotes, financials and tenders. Start free." };
+export const metadata = { title: "Pricing", description: "Simple plans for proposals, quotes, financials and tenders. Start with a 30-day free trial." };
 
 export default function PricingPage() {
   return (
@@ -13,7 +13,7 @@ export default function PricingPage() {
           <Link href="/" aria-label="DEARK AI home"><Logo white height={30} /></Link>
           <nav className="flex items-center gap-2">
             <Link href="/login" className="btn text-white hover:bg-white/10">Sign in</Link>
-            <Link href="/login?mode=signup" className="btn bg-white text-brand-ink hover:bg-brand-soft">Start free</Link>
+            <Link href="/login?mode=signup" className="btn bg-white text-brand-ink hover:bg-brand-soft">Start free trial</Link>
           </nav>
         </div>
       </header>
@@ -21,7 +21,7 @@ export default function PricingPage() {
       <main className="mx-auto flex max-w-6xl flex-col gap-14 px-5 py-12 md:py-16">
         <div className="text-center">
           <h1 className="font-display text-[34px] font-extrabold leading-tight tracking-tight md:text-5xl">Pick a plan. Win more work.</h1>
-          <p className="mx-auto mt-3 max-w-xl text-lg text-muted">Start free. Upgrade when DEARK AI is winning you jobs.</p>
+          <p className="mx-auto mt-3 max-w-xl text-lg text-muted">Every new account gets 30 days of Business free — every feature, no card needed.</p>
         </div>
         <PricingCards />
         <PricingFaq />

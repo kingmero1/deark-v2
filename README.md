@@ -102,7 +102,9 @@ Plans live in `src/lib/plans.ts` (Free $0 · Plus $19 · Pro $49 · Business $99
 - **Seats:** 1 / 1 / 3 / 10, enforced in the database.
 - **Changing a plan:** only the server can change `plan` and `monthly_ai_credits` (a trigger blocks users). Until payments are live, change it with SQL, e.g.
   `update workspaces set plan = 'pro', monthly_ai_credits = 75 where id = '…';`
-- **Beta:** `BETA_ALL_ACCESS=true` opens every feature for everyone.
+- **Trial:** each person's first workspace gets 30 days of Business (`plan_source = 'trial'`, `trial_ends_at`). When it ends the app moves the workspace to Free on the next visit; documents stay. A second workspace by the same person starts on Free.
+- **Upgrading by hand** (until payments are live): `update workspaces set plan = 'pro', monthly_ai_credits = 75, plan_source = 'paid', trial_ends_at = null where id = '…';`
+- **Beta:** `BETA_ALL_ACCESS=true` opens every feature for everyone. Turn it off for the public launch.
 
 ## Drafting and research (Phase 1)
 

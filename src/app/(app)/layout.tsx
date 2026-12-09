@@ -1,5 +1,5 @@
 import { Sidebar } from "@/components/sidebar";
-import { requireWorkspace } from "@/lib/workspace";
+import { requireWorkspace, trialDaysLeft } from "@/lib/workspace";
 import { creditStatus } from "@/lib/credits";
 import { AssistantPanel } from "@/components/assistant-panel";
 
@@ -8,7 +8,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const credits = await creditStatus(supabase, ws);
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <Sidebar workspace={ws} workspaces={workspaces} credits={{ used: credits.used, total: credits.total, plan: credits.plan.name, once: credits.plan.creditsPeriod === "once" }}
+      <Sidebar workspace={ws} workspaces={workspaces} credits={{ used: credits.used, total: credits.total, plan: credits.plan.name, once: credits.plan.creditsPeriod === "once", trialDays: trialDaysLeft(ws) }}
         user={{ name: (user.user_metadata?.full_name as string | undefined) ?? null, email: user.email ?? "" }} />
       <main className="min-w-0 flex-1 px-4 pb-24 pt-5 md:px-10 md:py-8 md:pb-24">{children}</main>
       <AssistantPanel />
