@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { uploadLogo, removeLogo, type LogoState } from "@/app/(app)/settings/logo-actions";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 
 export function LogoUpload({ currentUrl, canEdit }: { currentUrl: string | null; canEdit: boolean }) {
   const [state, action, pending] = useActionState<LogoState, FormData>(uploadLogo, undefined);
@@ -40,7 +41,7 @@ export function LogoUpload({ currentUrl, canEdit }: { currentUrl: string | null;
             </form>
             {currentUrl && !pending && (
               <form action={async () => { setPreview(null); await removeLogo(); }}>
-                <button className="text-sm font-semibold text-bad hover:underline">Remove logo</button>
+                <ConfirmSubmit label="Remove logo" className="text-sm font-semibold text-bad hover:underline" question="Remove your logo from the workspace?" confirmLabel="Remove" />
               </form>
             )}
           </div>

@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/workspace";
 import { editorContext } from "@/lib/actions-common";
 import { money } from "@/lib/format";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 
 export const metadata = { title: "Products & prices" };
 
@@ -50,7 +51,7 @@ export default async function CatalogPage() {
                 <td className="px-2">{i.unit}</td>
                 <td className="px-2 text-right font-semibold tabular-nums">{money(i.price, i.currency)}</td>
                 <td className="px-2">{i.taxable ? "Yes" : "No"}</td>
-                <td className="px-5 text-right"><form action={removeItem.bind(null, i.id)}><button className="text-sm font-semibold text-muted hover:text-bad">Remove</button></form></td>
+                <td className="px-5 text-right"><form action={removeItem.bind(null, i.id)}><ConfirmSubmit label="Remove" question="Remove this item?" confirmLabel="Remove" /></form></td>
               </tr>
             ))}
             {!items?.length && <tr><td colSpan={5} className="px-5 py-6 text-muted">No items yet. Add what you sell so quotes and proposals can use real prices.</td></tr>}

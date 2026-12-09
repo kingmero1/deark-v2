@@ -15,6 +15,7 @@ import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
 import { runProjection, DEFAULT_ASSUMPTIONS, type Assumptions, type Scenario } from "@/lib/calc/projection";
 import { tenderSum } from "@/lib/calc/totals";
 import { addRequirement, convertDocument, deleteDocument, regenerate, saveProjection, saveTender, setDocumentFields, updateRequirement } from "../actions";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 
 export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; notice?: string }> }) {
   const { id } = await params;
@@ -145,7 +146,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                 </label>
                 <button className="btn-secondary">Set</button>
               </form>
-              <form action={deleteDocument.bind(null, id)}><button className="text-sm font-semibold text-muted hover:text-bad">Delete document</button></form>
+              <form action={deleteDocument.bind(null, id)}><ConfirmSubmit label="Delete document" question="Delete this document for good? This can't be undone." confirmLabel="Yes, delete" /></form>
             </section>
           )}
         </aside>

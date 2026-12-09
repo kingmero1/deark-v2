@@ -74,3 +74,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Pointer cursor on everything clickable (Tailwind v4 no longer sets it on buttons). */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, select:not(:disabled),
+  input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), input[type="file"]:not(:disabled),
+  label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radio"]:not(:disabled)) { cursor: pointer; }
+  button:disabled, select:disabled, input:disabled { cursor: not-allowed; }
+}

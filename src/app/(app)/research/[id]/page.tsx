@@ -6,6 +6,7 @@ import { RESEARCH_KINDS, type ResearchKind } from "@/lib/research-kinds";
 import { JobProgress } from "@/components/job-progress";
 import { ResearchWatch } from "@/components/research-watch";
 import { deleteResearch, refreshResearch } from "../actions";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 
 export const metadata = { title: "Research" };
 
@@ -107,7 +108,7 @@ export default async function ResearchBriefPage({ params, searchParams }: { para
         <div className="flex flex-wrap gap-3">
           {r.status === "done" && <Link href={`/documents/new?kind=proposal&research=${id}${client ? `&client=${client.id}` : ""}`} className="btn-primary">Use in a proposal</Link>}
           <form action={async () => { "use server"; await refreshResearch(id); }}><button className="btn-secondary">Refresh (3 credits)</button></form>
-          <form action={async () => { "use server"; await deleteResearch(id); }}><button className="btn border border-line text-bad">Delete</button></form>
+          <form action={async () => { "use server"; await deleteResearch(id); }}><ConfirmSubmit label="Delete" className="btn border border-line text-bad" question="Delete this research brief?" confirmLabel="Yes, delete" /></form>
         </div>
       )}
     </div>
