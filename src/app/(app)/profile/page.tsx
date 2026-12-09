@@ -1,16 +1,13 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { Uploader } from "@/components/uploader";
-import { addFact, confirmAllFromFile, deleteFact, setFactStatus, updateFact } from "./actions";
+import { addFact, confirmAllFromFile, rejectAllFromFile, setFactStatus, updateFact } from "./actions";
+import { FactsManager } from "@/components/facts-manager";
 
 export const metadata = { title: "Business profile" };
 
 const KIND_LABEL: Record<string, string> = {
   company: "Company", offering: "What you sell", project: "Past project", client: "Client", certification: "Certification",
   team: "Team", term: "Terms & tax", other: "Other",
-};
-const KIND_STYLE: Record<string, string> = {
-  project: "bg-brand-soft text-brand-ink", client: "bg-money-soft text-money-ink", certification: "bg-warn-soft text-warn",
-  team: "bg-plan-soft text-plan", term: "bg-bid-soft text-bid-ink",
 };
 const GROUPS = ["company", "offering", "project", "client", "certification", "team", "term", "other"];
 
@@ -27,7 +24,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const { supabase, ws } = await requireWorkspace();
   const [{ data: pending }, { data: confirmed }, { data: files }] = await Promise.all([
     supabase.from("facts").select("id, kind, text, source_page, source_file_id").eq("workspace_id", ws.id).eq("status", "pending").order("created_at").limit(200),
-    supabase.from("facts").select("id, kind, text").eq("workspace_id", ws.id).eq("status", "confirmed").order("created_at", { ascending: false }).limit(500),
+    supabase.from("facts").select("id, kind, text, source_file_id").eq("workspace_id", ws.id).eq("status", "confirmed").order("created_at", { ascending: false }).limit(1000),
     supabase.from("files").select("id, name").eq("workspace_id", ws.id),
   ]);
   const fileName = new Map((files ?? []).map((f) => [f.id, f.name]));
@@ -54,7 +51,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         <section key={fileId} className="card overflow-hidden" aria-label="Facts to review">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-2 px-5 py-4">
             <h2 className="font-display text-lg font-bold">Found in “{fileName.get(fileId) ?? "upload"}” · {facts.length} to review</h2>
-            {fileId !== "manual" && <form action={confirmAllFromFile.bind(null, fileId)}><button className="btn-soft btn-sm">Confirm all</button></form>}
+            {fileId !== "manual" && (
+              <div className="flex gap-2">
+                <form action={rejectAllFromFile.bind(null, fileId)}><button className="btn-secondary btn-sm">Reject all</button></form>
+                <form action={confirmAllFromFile.bind(null, fileId)}><button className="btn-soft btn-sm">Confirm all</button></form>
+              </div>
+            )}
           </div>
           {facts.map((f) => (
             <form key={f.id} action={updateFact.bind(null, f.id)} className="flex flex-wrap items-start gap-3 border-b border-line-2 px-5 py-4 last:border-0">
@@ -81,27 +83,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </form>
       </section>
 
-      <section aria-labelledby="known-h" className="flex flex-col gap-4">
-        <h2 id="known-h" className="section-title">Your confirmed facts · {confirmed?.length ?? 0}</h2>
-        {GROUPS.map((g) => {
-          const list = (confirmed ?? []).filter((f) => f.kind === g);
-          if (!list.length) return null;
-          return (
-            <div key={g} className="card overflow-hidden">
-              <h3 className="border-b border-line-2 px-5 py-3 font-display font-bold">{KIND_LABEL[g]}</h3>
-              <ul>
-                {list.map((f) => (
-                  <li key={f.id} className="flex items-start gap-3 border-b border-line-2 px-5 py-3 last:border-0">
-                    <span className={`pill mt-0.5 ${KIND_STYLE[g] ?? "bg-[#eef0f5] text-[#3a3e4d]"}`}>{KIND_LABEL[g]}</span>
-                    <span className="flex-1 leading-relaxed">{f.text}</span>
-                    <form action={deleteFact.bind(null, f.id)}><button className="text-sm font-semibold text-muted hover:text-bad" aria-label={`Remove fact: ${f.text.slice(0, 40)}`}>Remove</button></form>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </section>
+      <FactsManager facts={(confirmed ?? []).map((f) => ({ id: f.id, kind: f.kind, text: f.text, file: f.source_file_id ? fileName.get(f.source_file_id) ?? "an upload" : null }))} />
     </div>
   );
 }

@@ -53,3 +53,38 @@ export async function deleteFact(id: string) {
   await supabase.from("facts").delete().eq("id", id).eq("workspace_id", ws.id);
   revalidatePath("/profile");
 }
+
+/** Bulk actions on facts. ids are checked against the workspace by the filter, so foreign ids do nothing. */
+export async function bulkFacts(ids: string[], op: "confirm" | "reject" | "delete"): Promise<{ done: number; error?: string }> {
+  const { supabase, ws, user } = await editorContext();
+  const list = [...new Set(ids.filter((x) => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 1000);
+  if (!list.length) return { done: 0 };
+  let done = 0;
+  for (let i = 0; i < list.length; i += 200) {
+    const chunk = list.slice(i, i + 200);
+    const q = op === "delete"
+      ? supabase.from("facts").delete().in("id", chunk).eq("workspace_id", ws.id).select("id")
+      : supabase.from("facts").update(
+          op === "confirm" ? { status: "confirmed", confirmed_by: user.id, confirmed_at: new Date().toISOString() } : { status: "rejected", confirmed_by: null, confirmed_at: null },
+        ).in("id", chunk).eq("workspace_id", ws.id).select("id");
+    const { data, error } = await q;
+    if (error) return { done, error: error.message };
+    done += data?.length ?? 0;
+  }
+  if (op === "confirm") refreshEmbeddings(ws.id);
+  revalidatePath("/profile");
+  return { done };
+}
+
+export async function rejectAllFromFile(fileId: string) {
+  const { supabase, ws } = await editorContext();
+  await supabase.from("facts").update({ status: "rejected" }).eq("workspace_id", ws.id).eq("source_file_id", fileId).eq("status", "pending");
+  revalidatePath("/profile");
+}
+
+/** Remove every fact that came from one upload — confirmed ones too. */
+export async function deleteAllFromFile(fileId: string) {
+  const { supabase, ws } = await editorContext();
+  await supabase.from("facts").delete().eq("workspace_id", ws.id).eq("source_file_id", fileId);
+  revalidatePath("/profile");
+}
