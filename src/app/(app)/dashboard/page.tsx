@@ -34,7 +34,7 @@ export default async function Dashboard() {
         <div className="relative mx-auto flex max-w-3xl flex-col gap-4">
           <div>
             <p className="text-sm text-white/70 md:text-[15px]">{greet}{name ? `, ${name}` : ""} · {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
-            <h1 className="font-display text-[24px] font-extrabold leading-tight tracking-tight md:text-[32px]">What would you like DEARK AI to do for your business today?</h1>
+            <h1 className="font-display text-[24px] font-extrabold leading-tight tracking-tight md:text-[32px]">What would you like Noah to do for your business today?</h1>
           </div>
           <AskBox suggestions={briefing.suggestions} />
         </div>

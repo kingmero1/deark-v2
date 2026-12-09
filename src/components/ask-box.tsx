@@ -74,7 +74,7 @@ export function AskBox({ suggestions }: { suggestions: { label: string; prompt?:
   return (
     <div className="flex flex-col gap-3">
       <form onSubmit={(e) => { e.preventDefault(); ask(); }} className="rounded-2xl bg-white p-2 shadow-[0_10px_30px_rgba(1,29,77,.18)]">
-        <label htmlFor="ask" className="sr-only">What would you like DEARK AI to do for your business today?</label>
+        <label htmlFor="ask" className="sr-only">What would you like Noah to do for your business today?</label>
         <textarea id="ask" ref={input} rows={2} value={text} onChange={(e) => setText(e.target.value)} maxLength={2000}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(); } }}
           placeholder={voiceState === "recording" ? "Listening… tap the mic again when you're done" : "e.g. Prepare a proposal for Halcyon's diesel supply, or find new customers in Rivers State"}
