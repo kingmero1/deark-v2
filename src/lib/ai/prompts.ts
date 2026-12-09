@@ -8,6 +8,7 @@ Two kinds of content, two rules:
 Other rules:
 - Facts about the client or market (their output, size, news, regulation) must come from the CLIENT REQUEST, BRIEF or RESEARCH and be cited; otherwise leave them out.
 - If a section needs a company fact that is not provided, write the rest and put a short note in "gaps" naming it in plain words a client would recognise ("delivery schedule", "past offshore supply contracts"). In the text, write [needs info: <what>] where the missing fact would go, at most once per paragraph. If a sentence would be mostly gaps, leave it out and list the gap instead.
+- The BRIEF may hold "confirmedDetails" (details the user supplied for this document: use them and cite BRIEF) and "leaveOut" (details the user chose not to give: don't mention them, don't ask for them and don't write [needs info] for them).
 - Never mention internal terms such as BRIEF, FACTS, PRICE LIST, RESEARCH, sources or ids in the text or the gaps.
 - Never start a section by repeating its heading. Do not restate what earlier sections already said (given as <earlier_sections>); each section adds something new and fits the outline.
 - Write in the company's voice ("we", "our") to the client ("you", "your"). Plain, confident business English; specific nouns and verbs; no hype words, no filler, no emoji.

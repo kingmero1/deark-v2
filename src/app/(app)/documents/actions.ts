@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Resend } from "resend";
@@ -9,6 +10,7 @@ import { startJob, JobRefused, checkRate, chargeCredits } from "@/lib/jobs/dispa
 import { computeTotals } from "@/lib/calc/totals";
 import { DEFAULT_ASSUMPTIONS, type Assumptions } from "@/lib/calc/projection";
 import { aiObject } from "@/lib/ai/run";
+import { embedPendingFacts } from "@/lib/jobs";
 import { GROUNDING_RULES, escapeTags, factsBlock } from "@/lib/ai/prompts";
 import { allowedNumbers, verifyParagraph } from "@/lib/ai/verify";
 import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
@@ -339,4 +341,34 @@ export async function sendDocument(docId: string, _: unknown, form: FormData) {
   if (doc.client_id) await supabase.from("activities").insert({ workspace_id: ws.id, client_id: doc.client_id, document_id: docId, deal_id: doc.deal_id, kind: "sent", summary: `${doc.title} sent to ${to}` });
   revalidatePath(`/documents/${docId}`);
   return { ok: true };
+}
+
+// ───────────────────────── Gaps ─────────────────────────
+/**
+ * Remember how the user resolved gaps so a regenerate uses them: answers go into the brief
+ * (document-specific, cited as BRIEF); "leave out" labels tell the writer not to ask again.
+ * If asked, an answer is also saved as a confirmed company fact for every future draft.
+ */
+export async function recordGap(docId: string, input: { label: string; value?: string; leaveOut?: boolean; saveFact?: boolean; kind?: string }): Promise<{ factId?: string; error?: string }> {
+  const { supabase, ws, user } = await editorContext();
+  const label = String(input.label ?? "").slice(0, 200).trim();
+  const value = String(input.value ?? "").slice(0, 2000).trim();
+  if (!label || (!input.leaveOut && !value)) return { error: "Type the detail first." };
+  const { data: doc } = await supabase.from("documents").select("brief").eq("id", docId).eq("workspace_id", ws.id).single();
+  if (!doc) return { error: "Document not found" };
+  const brief = (doc.brief ?? {}) as Record<string, unknown>;
+  const confirmed = { ...((brief.confirmedDetails as Record<string, string>) ?? {}) };
+  const leaveOut = new Set(Array.isArray(brief.leaveOut) ? (brief.leaveOut as string[]) : []);
+  if (input.leaveOut) { leaveOut.add(label); delete confirmed[label]; } else { confirmed[label] = value; leaveOut.delete(label); }
+  await supabase.from("documents").update({ brief: { ...brief, confirmedDetails: confirmed, leaveOut: [...leaveOut].slice(0, 100) } }).eq("id", docId).eq("workspace_id", ws.id);
+
+  let factId: string | undefined;
+  if (!input.leaveOut && input.saveFact) {
+    const kinds = ["company", "offering", "project", "client", "certification", "team", "term", "other"];
+    const text = `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${value}`.slice(0, 1000);
+    const { data: f } = await supabase.from("facts").insert({ workspace_id: ws.id, kind: kinds.includes(input.kind ?? "") ? input.kind : "other", text, status: "confirmed", confirmed_by: user.id, confirmed_at: new Date().toISOString() }).select("id").single();
+    factId = f?.id;
+    after(() => embedPendingFacts(ws.id).catch((e) => console.error("[embed]", e)));
+  }
+  return { factId };
 }
