@@ -65,6 +65,16 @@ export function readiness(score: number, critical: boolean): Readiness {
   return { label: "Incomplete", status: "Needs substantial improvement", tone: "bad" };
 }
 
+/** Paragraph-opening monotony and hedging, measured on the prose only. */
+export function writingStyle(paragraphs: string[]) {
+  const ps = paragraphs.map((p) => p.trim()).filter((p) => p.split(/\s+/).length >= 8);
+  const weOpen = ps.length ? ps.filter((p) => /^we\b/i.test(p)).length / ps.length : 0;
+  const all = ps.join(" ");
+  const weWill = (all.match(/\bwe will\b/gi) ?? []).length;
+  const hedges = (all.match(/\b(?:will|to) be (?:agreed|confirmed)\b|\bwe will (?:agree|confirm|assess|not assume|not presume|seek agreement)\b|\bremains? subject to\b|\bwithout assuming\b/gi) ?? []).length;
+  return { weOpen, weWill, hedges };
+}
+
 export function evaluate(d: QualityInput): Quality {
   const issues: Issue[] = [];
   const s: Record<string, number | null> = Object.fromEntries(Object.keys(WEIGHTS).map((k) => [k, null]));
@@ -132,11 +142,21 @@ export function evaluate(d: QualityInput): Quality {
     }
 
     const short = paras.filter((p) => p.text.trim().split(/\s+/).length < 8).length;
-    s.writing = clamp(1 - (short / Math.max(1, paras.length)) * 0.8);
+    const style = writingStyle(d.sections.flatMap((x) => x.paragraphs.map((p) => p.text)));
+    s.writing = clamp(Math.min(1 - (short / Math.max(1, paras.length)) * 0.8, 1 - Math.max(0, style.weOpen - 0.35) * 1.5, 1 - Math.max(0, style.hedges - 2) * 0.1));
+    if (style.weOpen > 0.45) issues.push({ level: style.weOpen > 0.65 ? "major" : "minor", text: `${Math.round(style.weOpen * 100)}% of paragraphs start with "We" ("We will…" ${style.weWill}×). It reads as repetitive.`, fix: "Regenerate, or rewrite openings to lead with the delivery, the team or the condition." });
+    if (style.hedges > 4) issues.push({ level: "minor", text: `The text hedges a lot (${style.hedges} sentences about what will be "agreed", "confirmed" or "not assumed").`, fix: "State firm commitments; keep open points in the assumptions section." });
+
+    // Addressee: a title "… for X" should name the client on record.
+    const forWho = d.title.match(/\bfor\s+(?:the\s+)?([A-Z][\w&.'-]*(?:\s+[A-Z][\w&.'-]*){0,4})\s*$/)?.[1];
+    if (forWho && d.clientName && !d.clientName.toLowerCase().includes(forWho.toLowerCase().split(/\s+/)[0]) && !forWho.toLowerCase().includes(d.clientName.toLowerCase().split(/\s+/)[0])) {
+      issues.push({ level: "major", text: `The title is for ${forWho}, but the client on record is "${d.clientName}" — the cover, signature block and link will show "${d.clientName}".`, fix: `Set the client to ${forWho} in the Export panel (add them under Clients first if needed).` });
+      s.consistency = Math.min(s.consistency ?? 1, 0.6);
+    }
 
     const heads = d.sections.map((x) => x.heading.toLowerCase().trim());
     const dup = heads.filter((h, i) => heads.indexOf(h) !== i);
-    s.consistency = dup.length ? 0.6 : 1;
+    s.consistency = Math.min(s.consistency ?? 1, dup.length ? 0.6 : 1);
     if (dup.length) issues.push({ level: "minor", text: `Repeated section heading: ${dup[0]}.`, fix: "Rename or merge the sections." });
   }
 

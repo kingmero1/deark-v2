@@ -76,3 +76,18 @@ function fullScore() {
   const { outline, sections } = fullProposal();
   return evaluate({ kind: "proposal", length: "standard", standard: PROPOSAL_STANDARD, title: "Diesel", clientName: "Halcyon", sections, outline, check: { untraced: 0 }, hasLogo: true }).score;
 }
+
+import { writingStyle } from "@/lib/quality";
+describe("writing style", () => {
+  it("flags We-will monotony and hedging", () => {
+    const st = writingStyle([
+      "We will confirm the allocation with your team before the supply plan is final.",
+      "We will agree the receiving windows with each platform before any sailing.",
+      "We will assess marine access as a factor and will not assume an equal split.",
+      "Each delivery carries a batch certificate traced to the loading tank and vessel.",
+    ]);
+    expect(st.weOpen).toBe(0.75);
+    expect(st.weWill).toBe(3);
+    expect(st.hedges).toBeGreaterThanOrEqual(3);
+  });
+});
