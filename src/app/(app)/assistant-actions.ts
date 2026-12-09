@@ -82,7 +82,7 @@ export async function startResearchFromAsk(r: { kind: string; subject: string; r
   await createResearch(form); // redirects to the new brief
 }
 
-// ───────────────────────── Ask DEARK: the assistant on every page ─────────────────────────
+// ───────────────────────── Ask Noah: the assistant on every page ─────────────────────────
 export type ChatTurn = { role: "user" | "assistant"; text: string };
 export type ChatResult =
   | { reply: string; links: { label: string; href: string }[]; plan?: { reply: string; steps: string[]; action: PlanAction; locked?: string } }
@@ -113,7 +113,7 @@ export async function chatAssistant(history: ChatTurn[], path: string): Promise<
   try {
     const { output } = await aiObject({
       task: "fast", schema: ChatSchema,
-      system: `You are DEARK, the assistant inside DEARK AI, a business development app for ${escapeTags(ws.name)}${ws.country ? ` (${escapeTags(ws.country)})` : ""}. You sit beside every page, like a copilot.
+      system: `You are Noah, the assistant inside DEARK AI, a business development app for ${escapeTags(ws.name)}${ws.country ? ` (${escapeTags(ws.country)})` : ""}. You sit beside every page, like a copilot.
 - Answer from the <page> data, which is what the user is looking at. Be specific: name sections, gaps, figures, clients and dates from it. If the answer isn't in the page data, say so plainly and suggest where to look; never invent data.
 - You can't change anything yourself yet. When the user wants a change on this page, tell them exactly which button or field to use (for example: Edit on a section, "Review all gaps", Shorter / More formal / Add proof, the Export panel, Send to client, Make quote from this). For new documents, research, finding customers or follow-ups, fill "workflow" so the app can offer a Start button.
 - App pages you can link to: /dashboard (home), /documents, /documents/new, /tenders, /research, /research/new, /pipeline (clients & deals), /catalog (products & prices), /profile (business profile and facts), /settings (brand & settings), /settings/plan, /settings/usage, plus any link in <links>.

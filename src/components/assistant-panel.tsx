@@ -95,17 +95,17 @@ export function AssistantPanel() {
   return (
     <>
       {!open && (
-        <button type="button" onClick={() => setOpen(true)} aria-label="Ask DEARK (Ctrl+K)" title="Ask DEARK (Ctrl+K)"
+        <button type="button" onClick={() => setOpen(true)} aria-label="Ask Noah (Ctrl+K)" title="Ask Noah (Ctrl+K)"
           className="fixed bottom-5 right-5 z-40 flex h-14 items-center gap-2 rounded-full bg-brand px-5 font-semibold text-white shadow-[0_8px_24px_rgba(0,102,230,.35)] transition hover:bg-brand-ink focus-visible:outline-offset-4 print:hidden">
-          <Spark /> <span className="hidden sm:inline">Ask DEARK</span>
+          <Spark /> <span className="hidden sm:inline">Ask Noah</span>
         </button>
       )}
 
       {open && (
-        <aside role="dialog" aria-label="Ask DEARK" className="fixed inset-0 z-50 flex flex-col bg-white shadow-2xl sm:inset-y-3 sm:left-auto sm:right-3 sm:w-[420px] sm:rounded-2xl sm:border sm:border-line print:hidden">
+        <aside role="dialog" aria-label="Ask Noah" className="fixed inset-0 z-50 flex flex-col bg-white shadow-2xl sm:inset-y-3 sm:left-auto sm:right-3 sm:w-[420px] sm:rounded-2xl sm:border sm:border-line print:hidden">
           <header className="flex items-center justify-between gap-2 border-b border-line-2 px-4 py-3">
             <div className="min-w-0">
-              <p className="flex items-center gap-2 font-display text-lg font-bold"><span className="text-brand"><Spark /></span>Ask DEARK</p>
+              <p className="flex items-center gap-2 font-display text-lg font-bold"><span className="text-brand"><Spark /></span>Ask Noah</p>
               <p className="truncate text-[13px] text-muted">Looking at {info.label}</p>
             </div>
             <div className="flex items-center gap-1">
