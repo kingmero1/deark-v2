@@ -2,7 +2,7 @@ import { LEGAL_PATHS } from "@/lib/legal";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = [...LEGAL_PATHS, "/pricing", "/login", "/auth", "/d/", "/api/inngest", "/api/webhooks", "/_next", "/favicon"];
+const PUBLIC = [...LEGAL_PATHS, "/.well-known", "/pricing", "/login", "/auth", "/d/", "/api/inngest", "/api/webhooks", "/_next", "/favicon"];
 
 /** Pages that belong on the public website rather than in the app. */
 const SITE_PATHS = ["/pricing", ...LEGAL_PATHS, "/robots.txt", "/sitemap.xml", "/brand/", "/icon", "/apple-icon"];

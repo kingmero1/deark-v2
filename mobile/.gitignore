@@ -1,0 +1,8 @@
+node_modules/
+android/app/release/
+android/.gradle/
+ios/App/build/
+*.keystore
+*.jks
+*.p8
+*.mobileprovision

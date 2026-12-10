@@ -1,0 +1,27 @@
+{
+  "name": "deark-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DEARK AI for Android and iOS: a native shell around app.deark.ai (Capacitor).",
+  "scripts": {
+    "sync": "cap sync",
+    "assets": "capacitor-assets generate --iconBackgroundColor '#011D4D' --splashBackgroundColor '#011D4D' --iconBackgroundColorDark '#011D4D' --splashBackgroundColorDark '#011D4D'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.1.1",
+    "@capacitor/network": "^9.0.2",
+    "@capacitor/push-notifications": "^9.0.2",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1"
+  }
+}

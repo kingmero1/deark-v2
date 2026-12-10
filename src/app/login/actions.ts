@@ -56,3 +56,35 @@ export async function setNewPassword(_: AuthState, form: FormData): Promise<Auth
   if (error) return { error: error.message };
   redirect("/dashboard");
 }
+
+/**
+ * Delete the signed-in person's account (app stores require this in-app). Workspaces they own are
+ * deleted with all their documents and files, and any paid plan is cancelled first; workspaces they
+ * were only invited to are left alone. Payment records are kept for tax law (unlinked from the workspace).
+ */
+export async function deleteAccount(form: FormData) {
+  const supabase = await supabaseServer();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) redirect("/login");
+  if (String(form.get("confirm") ?? "").trim().toUpperCase() !== "DELETE") redirect("/settings?error=confirm-delete#delete-account");
+  const { supabaseAdmin } = await import("@/lib/supabase/admin");
+  const { cancelPlan } = await import("@/lib/billing");
+  const admin = supabaseAdmin();
+  const { data: owned } = await admin.from("members").select("workspace_id").eq("user_id", data.user.id).eq("role", "owner");
+  for (const { workspace_id } of owned ?? []) {
+    await cancelPlan(admin, workspace_id).catch((e) => console.error("[delete account] cancel", e));
+    const folder = async (prefix: string): Promise<string[]> => {
+      const { data: items } = await admin.storage.from("files").list(prefix, { limit: 1000 });
+      const out: string[] = [];
+      for (const it of items ?? []) out.push(...(it.id ? [`${prefix}/${it.name}`] : await folder(`${prefix}/${it.name}`)));
+      return out;
+    };
+    const paths = await folder(workspace_id).catch(() => []);
+    for (let i = 0; i < paths.length; i += 100) await admin.storage.from("files").remove(paths.slice(i, i + 100));
+    await admin.from("workspaces").delete().eq("id", workspace_id);
+  }
+  await supabase.auth.signOut();
+  const { error } = await admin.auth.admin.deleteUser(data.user.id);
+  if (error) console.error("[delete account]", error.message);
+  redirect(process.env.MARKETING_HOST ? `https://${process.env.MARKETING_HOST}/?deleted=1` : "/login?deleted=1");
+}

@@ -28,6 +28,9 @@ export function ShareButtons({ pdfUrl, fileName, title, link }: Props) {
 
   const shareLink = () => run(async () => {
     if (!link) return;
+    // Inside the phone app: the native share sheet (WhatsApp, email…).
+    const native = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins: { Share?: { share: (o: object) => Promise<unknown> } } } }).Capacitor;
+    if (native?.isNativePlatform?.() && native.Plugins.Share) { await native.Plugins.Share.share({ title, text: title, url: link, dialogTitle: "Send to client" }); return; }
     if (canShare) { await navigator.share({ title, text: title, url: link }); return; }
     await navigator.clipboard.writeText(link);
     setNote("Client link copied.");

@@ -72,6 +72,21 @@ export async function finishJob(kind: JobKind, payload: JobPayload, startedAt: n
   }
   await db.from("ai_jobs").update({ latency_ms: Date.now() - startedAt }).eq("id", payload.jobId);
   await progress(db, payload.jobId, 100, "Done", "done");
+  // Tell the person on their phone, if they have the app.
+  if (kind === "draft_document" || kind === "research") {
+    const { data: job } = await db.from("ai_jobs").select("created_by").eq("id", payload.jobId).maybeSingle();
+    if (job?.created_by) {
+      const { data: d } = kind === "draft_document"
+        ? await db.from("documents").select("title").eq("id", payload.documentId!).maybeSingle()
+        : await db.from("research_briefs").select("title").eq("id", payload.researchId!).maybeSingle();
+      const { pushToUser } = await import("../push");
+      await pushToUser(job.created_by, {
+        title: kind === "draft_document" ? "Your draft is ready" : "Your research is ready",
+        body: d?.title ?? "Open DEARK AI to review it.",
+        url: kind === "draft_document" ? `/documents/${payload.documentId}` : `/research/${payload.researchId}`,
+      });
+    }
+  }
 }
 
 export async function failJob(payload: JobPayload, error: unknown, startedAt?: number) {

@@ -6,6 +6,9 @@ import "@fontsource/manrope/800.css";
 import "@fontsource/source-serif-4/400.css";
 import "@fontsource/source-serif-4/700.css";
 import "./globals.css";
+import { NativeBridge } from "@/components/native-bridge";
+
+export const viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#011D4D" };
 
 export const metadata: Metadata = {
   title: { default: "DEARK AI", template: "%s · DEARK AI" },
@@ -15,7 +18,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased">{children}<NativeBridge /></body>
     </html>
   );
 }

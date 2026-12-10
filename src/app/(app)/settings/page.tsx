@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { requireWorkspace } from "@/lib/workspace";
-import { signOut } from "@/app/login/actions";
+import { deleteAccount, signOut } from "@/app/login/actions";
 import { CountryFields } from "@/components/country-fields";
 import { planById } from "@/lib/plans";
 import { LogoUpload } from "@/components/logo-upload";
@@ -24,7 +24,8 @@ async function save(form: FormData) {
   revalidatePath("/", "layout");
 }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   const { supabase, ws, role, user } = await requireWorkspace();
   const logoUrl = ws.logo_path?.startsWith(`${ws.id}/`)
     ? (await supabase.storage.from("files").createSignedUrl(ws.logo_path, 3600)).data?.signedUrl ?? null
@@ -62,6 +63,15 @@ export default async function SettingsPage() {
         <span>Signed in as <strong>{user.email}</strong></span>
         <button className="btn-secondary">Sign out</button>
       </form>
+      <details id="delete-account" className="card p-6" open={error === "confirm-delete"}>
+        <summary className="cursor-pointer font-semibold text-bad">Delete my account</summary>
+        <form action={deleteAccount} className="mt-3 flex flex-col gap-3">
+          <p className="text-[15px] text-muted">This permanently deletes your account{role === "owner" ? <>, and <strong>every workspace you own</strong> — its documents, clients, research and files. Any paid plan is cancelled first</> : null}. It can&apos;t be undone. Workspaces you were only invited to are not affected.</p>
+          <label className="label max-w-xs">Type DELETE to confirm<input name="confirm" className="input" autoComplete="off" required /></label>
+          {error === "confirm-delete" && <p role="alert" className="text-sm font-semibold text-bad">Type DELETE in capitals to confirm.</p>}
+          <button className="btn self-start border border-[#f3b4b4] bg-bad-soft text-bad hover:bg-[#fbd5d5]">Delete my account permanently</button>
+        </form>
+      </details>
     </div>
   );
 }
