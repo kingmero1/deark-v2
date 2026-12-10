@@ -5,6 +5,7 @@ import { DOC_KIND_LABEL, money, compactMoney, shortDate } from "@/lib/format";
 import { StatusPill } from "@/components/status";
 import { ContentEditor, type Section } from "@/components/content-editor";
 import { LinesEditor } from "@/components/lines-editor";
+import { DEFAULT_COST_SETTINGS } from "@/lib/calc/costing";
 import { DraftProgress } from "@/components/draft-progress";
 import { SendPanel } from "@/components/send-panel";
 import { ShareButtons } from "@/components/share-buttons";
@@ -12,9 +13,9 @@ import { QualityPanel } from "@/components/quality-panel";
 import { qualityFor } from "@/lib/quality/load";
 import { Uploader } from "@/components/uploader";
 import { countGaps, findPrices, sectionsText } from "@/lib/export/render";
-import { runProjection, DEFAULT_ASSUMPTIONS, type Assumptions, type Scenario } from "@/lib/calc/projection";
+import { ProjectionView } from "@/components/projection-view";
 import { tenderSum } from "@/lib/calc/totals";
-import { addRequirement, convertDocument, deleteDocument, regenerate, saveProjection, saveTender, setDocumentFields, updateRequirement } from "../actions";
+import { addRequirement, convertDocument, deleteDocument, newRevision, regenerate, saveTender, setDocumentFields, updateRequirement } from "../actions";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 
 export default async function DocumentPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; notice?: string }> }) {
@@ -39,6 +40,20 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const { data: lastJob } = await supabase.from("ai_jobs").select("status, error").eq("document_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
   // The score is advisory: if it fails, show the document without it rather than an error page.
   const quality = generating ? null : await qualityFor(supabase, ws, id).catch((e) => { console.error("quality check failed", id, e); return null; });
+  // Internal costing: editors only, quotes and invoices only. Matched to lines by description, then position.
+  const costing = editable && (doc.kind === "quote" || doc.kind === "invoice")
+    ? await supabase.from("quote_costing").select("settings, lines").eq("document_id", id).maybeSingle().then(({ data }) => {
+        const saved = ((data?.lines ?? []) as { description: string; purchase: number; other: number }[]);
+        const used = new Set<number>();
+        const aligned = (lines ?? []).map((l, i) => {
+          let k = saved.findIndex((c, j) => !used.has(j) && c.description === l.description);
+          if (k < 0 && saved[i] && !used.has(i)) k = i;
+          if (k < 0) return { purchase: 0, other: 0 };
+          used.add(k); return { purchase: Number(saved[k].purchase) || 0, other: Number(saved[k].other) || 0 };
+        });
+        return { settings: { ...DEFAULT_COST_SETTINGS, ...((data?.settings ?? {}) as object) }, lines: aligned };
+      })
+    : undefined;
 
   return (
     <div className="mx-auto flex max-w-[1360px] flex-col gap-5">
@@ -46,11 +61,12 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         <div className="min-w-0">
           <Link href="/documents" className="text-sm font-semibold text-brand">← Documents</Link>
           <h1 className="mt-1 font-display text-[22px] font-extrabold leading-tight tracking-tight md:text-[28px]">{doc.title}</h1>
-          <p className="text-[15px] text-muted">{DOC_KIND_LABEL[doc.kind]}{doc.number ? ` · ${doc.number}` : ""}{client ? <> · <Link className="hover:text-brand" href={`/clients/${client.id}`}>{client.name}</Link></> : ""} · Updated {shortDate(doc.updated_at)}</p>
+          <p className="text-[15px] text-muted">{DOC_KIND_LABEL[doc.kind]}{doc.number ? ` · ${doc.number}` : ""}{doc.revision ? ` Rev ${doc.revision}` : ""}{client ? <> · <Link className="hover:text-brand" href={`/clients/${client.id}`}>{client.name}</Link></> : ""} · Updated {shortDate(doc.updated_at)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <StatusPill status={doc.status} />
           {editable && (doc.kind === "proposal") && <form action={convertDocument.bind(null, id, "quote")}><button className="btn-secondary">Make quote from this</button></form>}
+          {editable && doc.kind === "quote" && ["sent", "viewed", "declined", "accepted"].includes(doc.status) && <form action={newRevision.bind(null, id)}><button className="btn-secondary">New revision</button></form>}
           {editable && doc.kind === "quote" && <form action={convertDocument.bind(null, id, "invoice")}><button className="btn-secondary">Convert to invoice</button></form>}
           {editable && hasText && !generating && doc.kind !== "tender" && <form action={async () => { "use server"; await regenerate(id); }}><button className="btn-secondary">Regenerate</button></form>}
         </div>
@@ -71,10 +87,13 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
           {(doc.kind === "quote" || doc.kind === "invoice") && (
             <LinesEditor docId={id} mode="quote" initial={(lines ?? []).map(toRow)} catalog={(catalog ?? []).map((c) => ({ ...c, price: Number(c.price) }))}
-              vatRate={Number(ws.vat_rate)} taxLabel={ws.tax_label} currency={doc.currency} discountPct={Number(doc.discount_pct)} terms={doc.terms} dueDate={doc.due_date} readOnly={!editable} />
+              vatRate={Number(ws.vat_rate)} taxLabel={ws.tax_label} currency={doc.currency} discountPct={Number(doc.discount_pct)} terms={doc.terms} dueDate={doc.due_date} readOnly={!editable}
+              extras={doc.kind === "quote" ? { incoterm: doc.incoterm ?? null, delivery_place: doc.delivery_place ?? null, lead_time: doc.lead_time ?? null, warranty: doc.warranty ?? null } : undefined}
+              costing={costing} />
           )}
 
-          {doc.kind === "projection" && <ProjectionView docId={id} editable={editable} currency={doc.currency} />}
+          {doc.kind === "projection" && <ProjectionView docId={id} editable={editable} currency={doc.currency}
+            saved={await supabase.from("financial_models").select("assumptions, scenario").eq("document_id", id).maybeSingle().then(({ data }) => data)} />}
 
           {doc.kind === "tender" && (
             <TenderView docId={id} wsId={ws.id} tab={tab === "commercial" ? "commercial" : "technical"} editable={editable} sections={sections} factNames={factNames}
@@ -169,86 +188,6 @@ function toRow(l: Record<string, unknown>) {
 }
 
 // ───────────────────────── Projection ─────────────────────────
-const FIELDS = (cur: string): [keyof Assumptions, string, string][] => [
-  ["startYear", "First year", ""], ["avgJobValue", "Average job / sale value", cur], ["jobsMonth1", "Jobs in month 1", ""],
-  ["monthlyGrowthPct", "Monthly growth in jobs", "%"], ["cogsPct", "Cost of sales", "% of revenue"], ["staffMonthly", "Staff costs (monthly)", cur],
-  ["rentMonthly", "Rent & utilities (monthly)", cur], ["otherOpexMonthly", "Other running costs (monthly)", cur], ["opexGrowthYearlyPct", "Cost growth per year", "%"],
-  ["startingCash", "Cash at start", cur], ["loanAmount", "Loan amount", cur], ["loanRatePct", "Loan interest (yearly)", "%"], ["loanTermMonths", "Loan term", "months"], ["taxRatePct", "Company tax rate", "%"],
-];
-
-async function ProjectionView({ docId, editable, currency }: { docId: string; editable: boolean; currency: string }) {
-  const { supabase } = await requireWorkspace();
-  const { data: fm } = await supabase.from("financial_models").select("*").eq("document_id", docId).maybeSingle();
-  const a = { ...DEFAULT_ASSUMPTIONS, ...((fm?.assumptions as Assumptions) ?? {}) };
-  const scenario = (fm?.scenario ?? "base") as Scenario;
-  const p = runProjection(a, scenario);
-  const ready = a.avgJobValue > 0 && a.jobsMonth1 > 0;
-  const max = Math.max(1, ...p.quarters.flatMap((q) => [q.revenue, q.costs]));
-  const y3 = p.years[2];
-  return (
-    <div className="flex flex-wrap items-start gap-5">
-      <form action={saveProjection.bind(null, docId)} className="card flex min-w-0 flex-[1_1_300px] flex-col gap-3 p-5 lg:max-w-[360px]">
-        <h2 className="font-display text-lg font-bold">Assumptions</h2>
-        <p className="text-sm text-muted">Every figure on this page is calculated from these numbers.</p>
-        <fieldset className="flex rounded-xl bg-[#eef0f5] p-1" aria-label="Scenario">
-          {(["cautious", "base", "ambitious"] as const).map((s) => (
-            <label key={s} className={`flex-1 cursor-pointer rounded-[9px] py-2 text-center text-sm font-semibold capitalize ${scenario === s ? "bg-white shadow-sm" : "text-[#3a3e4d]"}`}>
-              <input type="radio" name="scenario" value={s} defaultChecked={scenario === s} className="sr-only" disabled={!editable} />{s}
-            </label>
-          ))}
-        </fieldset>
-        {FIELDS(currency).map(([k, label, unit]) => (
-          <label key={k} className="flex items-center justify-between gap-3 text-[15px]">
-            <span className="font-semibold">{label}{unit && <span className="block text-xs font-normal text-muted">{unit}</span>}</span>
-            <input name={k} type="number" step="any" defaultValue={a[k]} className="h-10 w-36 rounded-lg border border-[#d5d9e4] px-2 text-right tabular-nums" disabled={!editable} />
-          </label>
-        ))}
-        {a.monthlyGrowthPct > 6 && <p className="rounded-xl bg-warn-soft p-3 text-sm"><strong>Check this:</strong> {a.monthlyGrowthPct}% monthly growth more than doubles jobs each year. Lenders will question it — consider using it only as the Ambitious case.</p>}
-        {editable && <button className="btn-primary">Recalculate</button>}
-      </form>
-
-      <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-4">
-        {!ready && <p className="card p-5 text-muted">Enter at least an average job value and the number of jobs in month 1 to see the model.</p>}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="card p-4"><div className="text-sm text-muted">Year-1 revenue</div><div className="font-display text-xl font-extrabold md:text-2xl">{compactMoney(p.years[0].revenue, currency)}</div></div>
-          <div className="card p-4"><div className="text-sm text-muted">Break-even</div><div className="font-display text-xl font-extrabold md:text-2xl">{p.breakEvenMonth ? `Month ${p.breakEvenMonth}` : "Not reached"}</div></div>
-          <div className="card p-4"><div className="text-sm text-muted">Lowest cash point</div><div className={`font-display text-xl font-extrabold md:text-2xl ${p.lowestCash < 0 ? "text-bad" : ""}`}>{compactMoney(p.lowestCash, currency)}</div></div>
-          <div className="card p-4"><div className="text-sm text-muted">Year-3 net margin</div><div className="font-display text-xl font-extrabold md:text-2xl text-money-ink">{y3.netMarginPct}%</div></div>
-        </div>
-        <section className="card p-5" aria-labelledby="ch-h">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="ch-h" className="font-display text-lg font-bold">Revenue vs costs by quarter</h2>
-            <div className="flex gap-4 text-sm"><span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-[#ea6a2a]" />Revenue</span><span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-[#3a3e5c]" />Costs</span></div>
-          </div>
-          <div role="img" aria-label={`Quarterly revenue from ${compactMoney(p.quarters[0].revenue, currency)} to ${compactMoney(p.quarters[11].revenue, currency)}`} className="flex h-52 items-end gap-2 border-b border-[#d5d9e4]">
-            {p.quarters.map((q) => (
-              <div key={q.label} className="flex flex-1 items-end justify-center gap-0.5" title={`${q.label}: revenue ${money(q.revenue, currency)}, costs ${money(q.costs, currency)}`}>
-                <div className="w-3 rounded-t bg-[#ea6a2a]" style={{ height: `${(q.revenue / max) * 200}px` }} />
-                <div className="w-3 rounded-t bg-[#3a3e5c]" style={{ height: `${(q.costs / max) * 200}px` }} />
-              </div>
-            ))}
-          </div>
-          <div className="mt-1.5 flex gap-2 text-[11px] text-muted">{p.quarters.map((q) => <span key={q.label} className="flex-1 text-center">{q.label.replace(" 20", " '")}</span>)}</div>
-        </section>
-        <section className="card overflow-x-auto" aria-labelledby="pl-h">
-          <h2 id="pl-h" className="px-5 py-4 font-display text-lg font-bold">Profit &amp; loss summary</h2>
-          <table className="w-full min-w-[520px] text-[15px] tabular-nums">
-            <thead><tr className="bg-[#fafbfd] text-[13px] text-muted"><th className="px-5 py-2 text-left font-semibold">Line</th>{p.years.map((y) => <th key={y.year} className="px-5 text-right font-semibold">{y.year}</th>)}</tr></thead>
-            <tbody>
-              {([["Revenue", "revenue"], ["Cost of sales", "cogs"], ["Gross profit", "grossProfit"], ["Operating costs", "opex"], ["Interest", "interest"], ["Profit before tax", "profitBeforeTax"], ["Tax", "tax"], ["Net profit", "netProfit"], ["Closing cash", "closingCash"]] as const).map(([l, k]) => (
-                <tr key={k} className={`border-t border-line-2 ${k === "grossProfit" || k === "netProfit" ? "font-bold" : ""}`}>
-                  <td className="px-5 py-2.5">{l}</td>{p.years.map((y) => <td key={y.year} className="px-5 text-right">{money(y[k], currency)}</td>)}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-        <Link href="/documents/new?kind=business_plan" className="btn-secondary self-start">Use in a business plan</Link>
-      </div>
-    </div>
-  );
-}
-
 // ───────────────────────── Tender ─────────────────────────
 async function TenderView({ docId, wsId, tab, editable, sections, factNames, lines, generating, content, currency }: {
   docId: string; wsId: string; tab: "technical" | "commercial"; editable: boolean; sections: Section[]; factNames: Record<string, string>;

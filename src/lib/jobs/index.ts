@@ -13,7 +13,7 @@ import { DECK_SLIDES, lengthOf, type SectionPlan } from "./templates";
 import { planOutline, sizeFixedPlan, standardOutline } from "./outline";
 import { requiredTable, standardFor } from "../standards";
 import { researchContext, prepareResearch, runResearchPart, finishResearch } from "./research";
-import { runProjection, type Assumptions, type Scenario } from "../calc/projection";
+import { runProjection, type Assumptions, type Projection, type Scenario } from "../calc/projection";
 
 type Db = ReturnType<typeof supabaseAdmin>;
 
@@ -238,14 +238,14 @@ async function draftContext(db: Db, { workspaceId, documentId }: JobPayload, opt
     research.block,
     factsBlock(shortFacts),
     priceList.length ? `<price_list>\n${priceList.map((p) => `<item id="${p.id}">${escapeTags(`${p.name} — ${p.unit} — ${p.currency} ${p.price}${p.description ? ` — ${p.description}` : ""}`)}</item>`).join("\n")}\n</price_list>` : "",
-    financials ? `<financials id="FINANCIALS">${JSON.stringify({ years: financials.years, breakEvenMonth: financials.breakEvenMonth, lowestCash: financials.lowestCash, loanMonthlyPayment: financials.loanPayment })}</financials>` : "",
+    financials ? `<financials id="FINANCIALS">${JSON.stringify(financialsForPrompt(financials))}</financials>` : "",
     requirementLines.length ? `<tender_requirements>\n${requirementLines.join("\n")}\n</tender_requirements>` : "",
   ].filter(Boolean).join("\n\n");
 
   const validIds = new Set(["BRIEF", "FINANCIALS", ...(clientRequest ? ["REQ"] : []), ...research.ids, ...shortFacts.map((f) => f.id), ...priceList.map((p) => p.id)]);
   const allowed = allowedNumbers([
     JSON.stringify(brief), clientRequest, research.text, ...shortFacts.map((f) => f.text),
-    ...priceList.map((p) => `${p.price} ${p.name}`), financials ? JSON.stringify(financials.years) + ` ${financials.breakEvenMonth} ${financials.lowestCash} ${financials.loanPayment}` : "",
+    ...priceList.map((p) => `${p.price} ${p.name}`), financials ? JSON.stringify(financialsForPrompt(financials)) : "",
   ]);
 
   const extraRules = doc.kind === "tender"
@@ -391,4 +391,20 @@ export function parseBoqWorkbook(wb: ExcelJS.Workbook) {
     });
   }
   return out;
+}
+
+/** The model figures a draft may quote: yearly statements in short form, plus the headline metrics. */
+function financialsForPrompt(p: Projection) {
+  return {
+    scenario: p.scenario, horizonYears: p.horizonYears,
+    years: p.years.map((y) => ({
+      year: y.year, revenue: y.revenue, growthPct: y.growthPct, grossProfit: y.grossProfit, grossMarginPct: y.grossMarginPct, ebitda: y.ebitda, ebitdaMarginPct: y.ebitdaMarginPct,
+      netProfit: y.netProfit, netMarginPct: y.netMarginPct, closingCash: y.closingCash, freeCashFlow: y.cashFlow.freeCashFlow, totalAssets: y.balance.totalAssets, totalEquity: y.balance.totalEquity,
+      loanClosing: y.balance.loan, dscr: y.ratios.dscr, breakEvenRevenue: y.ratios.breakEvenRevenue,
+    })),
+    breakEvenMonth: p.breakEvenMonth, lowestCash: p.lowestCash, loanMonthlyPayment: p.loanPayment,
+    npv: p.metrics.npv, discountRatePct: p.metrics.discountRatePct, irrPct: p.metrics.irrPct, roiPct: p.metrics.roiPct, paybackMonth: p.metrics.paybackMonth,
+    peakFundingNeed: p.metrics.peakFundingNeed, fundingGap: p.metrics.fundingGap, minDscr: p.metrics.minDscr,
+    scenarios: p.scenarios,
+  };
 }

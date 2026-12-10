@@ -8,7 +8,7 @@ import { editorContext } from "@/lib/actions-common";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { startJob, JobRefused, checkRate, chargeCredits } from "@/lib/jobs/dispatch";
 import { computeTotals } from "@/lib/calc/totals";
-import { DEFAULT_ASSUMPTIONS, type Assumptions } from "@/lib/calc/projection";
+import { DEFAULT_ASSUMPTIONS, normalise, type Assumptions } from "@/lib/calc/projection";
 import { aiObject } from "@/lib/ai/run";
 import { embedPendingFacts } from "@/lib/jobs";
 import { GROUNDING_RULES, escapeTags, factsBlock } from "@/lib/ai/prompts";
@@ -200,6 +200,10 @@ const LinesSchema = z.object({
   })),
   discount_pct: z.coerce.number().min(0).max(100).default(0),
   terms: z.string().nullable().optional(), due_date: z.string().nullable().optional(), title: z.string().optional(), client_id: z.string().nullable().optional(),
+  extras: z.object({
+    incoterm: z.enum(["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"]).nullable(),
+    delivery_place: z.string().max(200).nullable(), lead_time: z.string().max(200).nullable(), warranty: z.string().max(2000).nullable(),
+  }).optional(),
 });
 
 export async function saveLines(docId: string, json: string) {
@@ -213,10 +217,42 @@ export async function saveLines(docId: string, json: string) {
   await supabase.from("documents").update({
     discount_pct: input.discount_pct, terms: input.terms ?? null, due_date: input.due_date || null,
     ...(input.title ? { title: input.title } : {}), ...(input.client_id !== undefined ? { client_id: input.client_id || null } : {}),
+    ...(input.extras ? Object.fromEntries(Object.entries(input.extras).map(([k, v]) => [k, typeof v === "string" ? v.trim() || null : v])) : {}),
   }).eq("id", docId).eq("workspace_id", ws.id);
   const totals = await recomputeTotals(docId);
   revalidatePath(`/documents/${docId}`);
   return totals;
+}
+
+// ───────────────────────── Quote costing (internal) ─────────────────────────
+const CostingSchema = z.object({
+  settings: z.object({
+    fxRate: z.coerce.number().min(0).max(1e9), freightPct: z.coerce.number().min(0).max(1000), insurancePct: z.coerce.number().min(0).max(1000),
+    dutyPct: z.coerce.number().min(0).max(1000), handlingPct: z.coerce.number().min(0).max(1000),
+    basis: z.enum(["margin", "markup"]), targetPct: z.coerce.number().min(0).max(1000),
+  }),
+  lines: z.array(z.object({ description: z.string().max(2000), purchase: z.coerce.number().min(0), other: z.coerce.number().min(0) })).max(2000),
+});
+
+/** Save the internal costing of a quote. Never exported or shown on the client link. */
+export async function saveCosting(docId: string, json: string) {
+  const { supabase, ws } = await editorContext();
+  const input = CostingSchema.parse(JSON.parse(json));
+  const { data: doc } = await supabase.from("documents").select("id, kind").eq("id", docId).eq("workspace_id", ws.id).maybeSingle();
+  if (!doc || (doc.kind !== "quote" && doc.kind !== "invoice")) throw new Error("Not found");
+  const { error } = await supabase.from("quote_costing").upsert({ document_id: docId, workspace_id: ws.id, settings: input.settings, lines: input.lines, updated_at: new Date().toISOString() });
+  if (error) throw new Error(error.message);
+}
+
+/** Start a new revision of a quote: Rev 1, Rev 2… The client sees the revision on the quote. */
+export async function newRevision(docId: string) {
+  const { supabase, ws } = await editorContext();
+  const { data: doc } = await supabase.from("documents").select("revision, kind, client_id, deal_id, title, number").eq("id", docId).eq("workspace_id", ws.id).maybeSingle();
+  if (!doc || doc.kind !== "quote") throw new Error("Not found");
+  const revision = (doc.revision ?? 0) + 1;
+  await supabase.from("documents").update({ revision, status: "draft", issue_date: new Date().toISOString().slice(0, 10) }).eq("id", docId).eq("workspace_id", ws.id);
+  if (doc.client_id) await supabase.from("activities").insert({ workspace_id: ws.id, client_id: doc.client_id, document_id: docId, deal_id: doc.deal_id, kind: "note", summary: `${doc.title}${doc.number ? ` (${doc.number})` : ""} revised to Rev ${revision}` });
+  revalidatePath(`/documents/${docId}`);
 }
 
 /** Copy a document's lines into a new quote or invoice. */
@@ -266,11 +302,13 @@ export async function deleteDocument(docId: string) {
 // ───────────────────────── Projections ─────────────────────────
 export async function saveProjection(docId: string, form: FormData) {
   const { supabase, ws } = await editorContext();
-  const a: Assumptions = { ...DEFAULT_ASSUMPTIONS };
+  const raw: Record<string, unknown> = {};
   for (const k of Object.keys(DEFAULT_ASSUMPTIONS) as (keyof Assumptions)[]) {
     const v = form.get(k);
-    if (v !== null && v !== "") a[k] = Number(String(v).replace(/,/g, ""));
+    if (v === null || v === "") continue;
+    raw[k] = k === "industry" ? String(v) : Number(String(v).replace(/,/g, ""));
   }
+  const a: Assumptions = normalise(raw as Partial<Assumptions>);
   const scenario = ["cautious", "base", "ambitious"].includes(str(form.get("scenario"))) ? str(form.get("scenario")) : "base";
   await supabase.from("financial_models").upsert({ document_id: docId, workspace_id: ws.id, assumptions: a, scenario, updated_at: new Date().toISOString() });
   revalidatePath(`/documents/${docId}`);

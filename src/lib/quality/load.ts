@@ -8,7 +8,7 @@ import { findPrices, sectionsText } from "../export/render";
 
 /** Gather what the quality checks need for one document and score it. */
 export async function qualityFor(db: SupabaseClient, ws: { id: string; vat_rate: number | string; logo_path?: string | null }, docId: string): Promise<Quality | null> {
-  const { data: doc } = await db.from("documents").select("kind, title, brief, content, number, issue_date, due_date, terms, currency, discount_pct, totals, clients(name)").eq("id", docId).eq("workspace_id", ws.id).maybeSingle();
+  const { data: doc } = await db.from("documents").select("kind, title, brief, content, number, issue_date, due_date, terms, incoterm, delivery_place, lead_time, warranty, currency, discount_pct, totals, clients(name)").eq("id", docId).eq("workspace_id", ws.id).maybeSingle();
   if (!doc || doc.kind === "projection") return null;
   const brief = (doc.brief ?? {}) as Record<string, unknown>;
   const length = lengthOf(brief.length);

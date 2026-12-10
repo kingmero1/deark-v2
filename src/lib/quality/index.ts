@@ -33,6 +33,7 @@ export type QualityInput = {
   issueDate?: string | null;
   dueDate?: string | null;
   terms?: string | null;
+  incoterm?: string | null; delivery_place?: string | null; lead_time?: string | null; warranty?: string | null;
   currency?: string | null;
   lines?: { description?: string | null; unit?: string | null; qty: number; unit_price: number }[];
   storedTotal?: number | null;
@@ -168,15 +169,15 @@ export function evaluate(d: QualityInput): Quality {
       [!!d.currency, "the currency"], [!!d.dueDate || /valid/i.test(d.terms ?? ""), d.kind === "invoice" ? "a due date" : "a validity date"],
       [/pay|days|deposit|advance|milestone/i.test(d.terms ?? ""), "payment terms"],
       // PDQS/004 §4.1: delivery terms and warranty are minimum quotation content.
-      ...(d.kind === "quote" ? [[/deliver|incoterm|exw|fob|cif|dap|ddp/i.test(d.terms ?? ""), "delivery terms"], [/warrant|guarantee/i.test(d.terms ?? ""), "a warranty statement"]] as [boolean, string][] : []),
+      ...(d.kind === "quote" ? [[!!(d.incoterm || d.delivery_place || d.lead_time) || /deliver|incoterm|exw|fob|cif|dap|ddp/i.test(d.terms ?? ""), "delivery terms"], [!!d.warranty || /warrant|guarantee/i.test(d.terms ?? ""), "a warranty statement"]] as [boolean, string][] : []),
     ];
     const missing = fields.filter(([ok]) => !ok).map(([, n]) => n);
     if (!lines.length) issues.push({ level: "critical", text: "There are no line items.", fix: "Add at least one item." });
     if (!d.clientName) issues.push({ level: "critical", text: "No customer is set.", fix: "Pick the client." });
     const FIX: Record<string, string> = {
       "payment terms": "Add payment terms in the Terms box.",
-      "delivery terms": "Add delivery location and timing (or Incoterms) to the terms.",
-      "a warranty statement": "Add warranty terms, or state that none applies.",
+      "delivery terms": "Fill in the Incoterm, named place or delivery time below the lines.",
+      "a warranty statement": "Fill in the Warranty field below the lines, or state that none applies.",
     };
     for (const m of missing.filter((m) => m !== "the customer")) issues.push({ level: m === "delivery terms" || m === "a warranty statement" ? "minor" : "major", text: `Missing ${m}.`, fix: FIX[m] });
     s.completeness = clamp((fields.length - missing.length) / fields.length) * (lines.length ? 1 : 0.3);

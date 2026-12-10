@@ -13,6 +13,7 @@ export type RenderInput = {
   doc: {
     kind: string; title: string; number: string | null; issue_date: string | null; due_date: string | null; currency: string;
     discount_pct: number; terms: string | null; template: Template; content: { sections?: Section[] } | null;
+    revision?: number | null; incoterm?: string | null; delivery_place?: string | null; lead_time?: string | null; warranty?: string | null;
   };
   workspace: { name: string; brand_color: string; vat_rate: number; tax_label?: string; logoUrl?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null; watermark?: boolean };
   client: { name: string; address: string | null; email: string | null } | null;
@@ -140,13 +141,51 @@ function linesHtml(input: RenderInput) {
 }
 
 function projectionHtml(p: Projection, cur: string) {
-  const row = (label: string, key: keyof Projection["years"][number], bold = false) =>
-    `<tr${bold ? ' style="font-weight:700"' : ""}><td>${label}</td>${p.years.map((y) => `<td class="num">${fmt(Number(y[key]), cur)}</td>`).join("")}</tr>`;
-  return `<h2>Profit and loss summary</h2><table><thead><tr><th>Line</th>${p.years.map((y) => `<th class="num">${y.year}</th>`).join("")}</tr></thead><tbody>
-    ${row("Revenue", "revenue")}${row("Cost of sales", "cogs")}${row("Gross profit", "grossProfit", true)}${row("Operating costs", "opex")}${row("Interest", "interest")}
-    ${row("Profit before tax", "profitBeforeTax", true)}${row("Tax", "tax")}${row("Net profit", "netProfit", true)}${row("Closing cash", "closingCash")}</tbody></table>
-    <p>Break-even month: <strong>${p.breakEvenMonth ?? "not reached in 36 months"}</strong>. Lowest cash point: <strong>${fmt(p.lowestCash, cur)}</strong>${p.lowestCashMonth ? ` (month ${p.lowestCashMonth})` : ""}.${p.loanPayment ? ` Monthly loan repayment: <strong>${fmt(p.loanPayment, cur)}</strong>.` : ""}</p>
-    <p style="font-size:9pt;color:#5B6070">Scenario: ${esc(p.scenario)}. Figures are calculated from the stated assumptions.</p>`;
+  const acct = (n: number | null) => n === null ? "—" : Math.round(n) === 0 ? "–" : n < 0 ? `(${fmt(-n, cur)})` : fmt(n, cur);
+  const pc = (n: number | null) => (n === null ? "—" : `${n}%`);
+  const x = (n: number | null) => (n === null ? "—" : `${n.toFixed(2)}×`);
+  type Y = Projection["years"][number];
+  const table = (title: string, rows: [string, (y: Y) => string, boolean?][]) =>
+    `<h2>${esc(title)}</h2><table><thead><tr><th>${esc(cur)}</th>${p.years.map((y) => `<th class="num">${y.year}</th>`).join("")}</tr></thead><tbody>${rows.map(([l, f, b]) => `<tr${b ? ' style="font-weight:700"' : ""}><td>${esc(l)}</td>${p.years.map((y) => `<td class="num">${f(y)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const m = p.metrics;
+  const fails = p.checks.filter((c) => !c.pass);
+  return [
+    `<h2>Key figures</h2><table><tbody>
+      <tr><td>Break-even</td><td class="num">${p.breakEvenMonth ? `Month ${p.breakEvenMonth}` : `Not reached in ${p.horizonYears} years`}</td><td>Lowest cash</td><td class="num">${acct(p.lowestCash)}${p.lowestCashMonth ? ` (month ${p.lowestCashMonth})` : ""}</td></tr>
+      <tr><td>NPV at ${m.discountRatePct}%</td><td class="num">${acct(m.npv)}</td><td>IRR</td><td class="num">${pc(m.irrPct)}</td></tr>
+      <tr><td>Peak funding need</td><td class="num">${acct(m.peakFundingNeed)}</td><td>Lowest DSCR</td><td class="num">${x(m.minDscr)}</td></tr>
+      <tr><td>ROI over ${p.horizonYears} years</td><td class="num">${pc(m.roiPct)}</td><td>Payback</td><td class="num">${m.paybackMonth ? `Month ${m.paybackMonth}` : "—"}</td></tr></tbody></table>`,
+    table("Profit and loss", [
+      ["Revenue", (y) => acct(y.revenue)], ["Cost of sales", (y) => acct(-y.cogs)], ["Gross profit", (y) => acct(y.grossProfit), true], ["Operating costs", (y) => acct(-y.opex)],
+      ["EBITDA", (y) => acct(y.ebitda), true], ["Depreciation", (y) => acct(-y.depreciation)], ["Interest", (y) => acct(-y.interest)], ["Profit before tax", (y) => acct(y.profitBeforeTax), true],
+      ["Tax", (y) => acct(-y.tax)], ["Net profit", (y) => acct(y.netProfit), true], ["Net margin", (y) => pc(y.netMarginPct)],
+    ]),
+    table("Cash flow", [
+      ["Operations", (y) => acct(y.cashFlow.operating)], ["Investment", (y) => acct(y.cashFlow.investing)], ["Financing", (y) => acct(y.cashFlow.financing)],
+      ["Closing cash", (y) => acct(y.cashFlow.closingCash), true], ["Free cash flow", (y) => acct(y.cashFlow.freeCashFlow)],
+    ]),
+    table("Balance sheet (year end)", [
+      ["Cash", (y) => acct(y.balance.cash)], ["Receivables", (y) => acct(y.balance.receivables)], ["Inventory", (y) => acct(y.balance.inventory)], ["Fixed assets", (y) => acct(y.balance.fixedAssets)],
+      ["Total assets", (y) => acct(y.balance.totalAssets), true], ["Payables", (y) => acct(y.balance.payables)], ["Loan", (y) => acct(y.balance.loan)],
+      ["Equity", (y) => acct(y.balance.totalEquity)], ["Total liabilities and equity", (y) => acct(y.balance.totalLiabilities + y.balance.totalEquity), true],
+    ]),
+    p.years.some((y) => y.debt.opening || y.debt.drawdown) ? table("Debt schedule", [
+      ["Opening", (y) => acct(y.debt.opening)], ["Drawn", (y) => acct(y.debt.drawdown)], ["Interest", (y) => acct(y.debt.interest)], ["Repaid", (y) => acct(-y.debt.repayment)],
+      ["Closing", (y) => acct(y.debt.closing), true], ["DSCR", (y) => x(y.ratios.dscr)],
+    ]) : "",
+    `<p style="font-size:9pt;color:#5B6070">Scenario: ${esc(p.scenario)}. All figures are calculated from the stated assumptions. Model checks: ${fails.length ? fails.map((c) => `${esc(c.name)} — ${c.pass ? "pass" : "warning" in c ? "warning" : "FAIL"}`).join("; ") : "all pass (balance sheet, cash and debt reconcile)"}.</p>`,
+  ].join("\n");
+}
+
+/** Delivery terms on a quotation: Incoterm and place, lead time, warranty. */
+function quoteDetailsHtml(doc: RenderInput["doc"]) {
+  const rows: [string, string][] = [];
+  if (doc.incoterm) rows.push(["Delivery terms", `${doc.incoterm} ${doc.delivery_place ?? ""} (Incoterms® 2020)`.replace(/\s+/g, " ").trim()]);
+  else if (doc.delivery_place) rows.push(["Delivery to", doc.delivery_place]);
+  if (doc.lead_time) rows.push(["Delivery time", doc.lead_time]);
+  if (doc.warranty) rows.push(["Warranty", doc.warranty]);
+  if (!rows.length) return "";
+  return `<table class="terms" style="border-collapse:collapse;margin-top:20px">${rows.map(([k, v]) => `<tr><td style="padding:3px 16px 3px 0;color:#5B6070;white-space:nowrap;vertical-align:top">${esc(k)}</td><td style="padding:3px 0">${esc(v).replace(/\n/g, "<br>")}</td></tr>`).join("")}</table>`;
 }
 
 export function renderDocumentHtml(input: RenderInput) {
@@ -163,6 +202,7 @@ export function renderDocumentHtml(input: RenderInput) {
     doc.kind === "tender" && !showBoq && input.compliance ? complianceHtml(input.compliance) : "",
     isMoney || showBoq ? linesHtml(input) : "",
     input.projection && (doc.kind === "projection" || doc.kind === "business_plan") ? projectionHtml(input.projection, doc.currency) : "",
+    doc.kind === "quote" ? quoteDetailsHtml(doc) : "",
     isMoney && doc.terms ? `<div class="terms"><strong>Terms</strong><br>${esc(doc.terms).replace(/\n/g, "<br>")}</div>` : "",
     doc.kind === "proposal" || doc.kind === "quote" ? `<div class="sign"><div>Accepted for ${esc(client?.name ?? "the client")} — name, signature, date</div><div>For ${esc(workspace.name)}</div></div>` : "",
   ].join("\n");
@@ -170,7 +210,7 @@ export function renderDocumentHtml(input: RenderInput) {
   const contact = [workspace.address, workspace.phone, workspace.email, workspace.website].filter(Boolean).join(" · ");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(doc.title)}</title><style>${css(t, brand)}</style></head><body><div class="wrap">
   <header class="top"><div>${workspace.logoUrl ? `<span class="logo-chip" style="display:inline-block;background:#fff;padding:6px 10px;border-radius:8px;margin-bottom:8px;line-height:0"><img src="${esc(workspace.logoUrl)}" alt="" style="max-height:40px;max-width:220px"></span><br>` : ""}<div class="co">${esc(workspace.name)}</div>${contact ? `<div class="contact">${esc(contact)}</div>` : ""}</div>
-  <div class="meta"><div class="kind">${esc(kindTitle)}</div>${doc.number ? `<div>${esc(doc.number)}</div>` : ""}<div>${date(doc.issue_date)}</div>${doc.due_date && isMoney ? `<div>${doc.kind === "invoice" ? "Due" : "Valid until"} ${date(doc.due_date)}</div>` : ""}</div></header>
+  <div class="meta"><div class="kind">${esc(kindTitle)}</div>${doc.number ? `<div>${esc(doc.number)}${doc.revision ? ` · Rev ${doc.revision}` : ""}</div>` : doc.revision ? `<div>Rev ${doc.revision}</div>` : ""}<div>${date(doc.issue_date)}</div>${doc.due_date && isMoney ? `<div>${doc.kind === "invoice" ? "Due" : "Valid until"} ${date(doc.due_date)}</div>` : ""}</div></header>
   <h1 class="title">${esc(doc.title)}</h1>
   ${client ? `<div class="for">Prepared for <strong>${esc(client.name)}</strong>${client.address ? ` · ${esc(client.address)}` : ""}</div>` : ""}
   ${body}

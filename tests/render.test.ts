@@ -22,6 +22,15 @@ describe("renderDocumentHtml", () => {
     client: { name: "Bayelsa Health Trust", address: null, email: null },
     lines: [{ section: null, ref_no: null, description: "Panel", note: null, unit: "each", qty: 2, unit_price: 100, unit_price_usd: 0, taxable: true }],
   };
+  it("prints the revision and delivery terms on a quotation", () => {
+    const html = renderDocumentHtml({ ...base, doc: { kind: "quote", title: "Valves", number: "QT-0012", issue_date: "2026-12-10", due_date: null, currency: "USD", discount_pct: 0, terms: null, template: "modern", content: null,
+      revision: 2, incoterm: "FOB", delivery_place: "Onne Port", lead_time: "6–8 weeks", warranty: "12 months from delivery" } });
+    expect(html).toContain("QT-0012 · Rev 2");
+    expect(html).toContain("FOB Onne Port (Incoterms® 2020)");
+    expect(html).toContain("6–8 weeks");
+    expect(html).toContain("12 months from delivery");
+  });
+
   it("escapes HTML and computes quote totals", () => {
     const html = renderDocumentHtml({ ...base, doc: { kind: "quote", title: "QT", number: "QT-0001", issue_date: "2026-11-30", due_date: null, currency: "NGN", discount_pct: 0, terms: null, template: "modern", content: null } });
     expect(html).toContain("Okoro &lt;Solar&gt;");
