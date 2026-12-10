@@ -102,7 +102,8 @@ Plans live in `src/lib/plans.ts` (Free $0 · Plus $19 · Pro $49 · Enterprise $
 - **Seats:** 1 / 1 / 3 / 10, enforced in the database.
 - **Changing a plan:** only the server can change `plan` and `monthly_ai_credits` (a trigger blocks users). Until payments are live, change it with SQL, e.g.
   `update workspaces set plan = 'pro', monthly_ai_credits = 75 where id = '…';`
-- **Trial:** each person's first workspace gets 30 days of Enterprise (`plan_source = 'trial'`, `trial_ends_at`). When it ends the app moves the workspace to Free on the next visit; documents stay. A second workspace by the same person starts on Free.
+- **Trial:** each person's first workspace gets 7 days of Enterprise with 25 credits, no card (`plan_source = 'trial'`, `trial_ends_at`, set by the database). Adding a card during the trial makes it 30 days from sign-up with 150 credits and schedules the chosen plan on Paystack for the day it ends; a reminder email goes 3 days before. A second workspace by the same person starts on Free.
+- **Payments** (`src/lib/billing/`): Paystack in USD. Paystack plans are created automatically from `src/lib/plans.ts`. Checkout → `/settings/plan/return` confirms at once; `/api/webhooks/paystack` (signed, de-duplicated) handles renewals, failed payments and cancellations. Switching plans refunds the unused part of the old one. Cancel keeps the plan to the end of the period, then Free; a failed renewal lapses after 7 days. Tables: `subscriptions` (server only), `payments` (owners can read their own), `billing_events`. Team report at `/admin/billing` (+ CSV) for `ADMIN_EMAILS`.
 - **Upgrading by hand** (until payments are live): `update workspaces set plan = 'pro', monthly_ai_credits = 75, plan_source = 'paid', trial_ends_at = null where id = '…';`
 - **Beta:** `BETA_ALL_ACCESS=true` opens every feature for everyone. Turn it off for the public launch.
 

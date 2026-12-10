@@ -18,7 +18,7 @@ const NAV = [
 
 export function Sidebar({ workspace, workspaces, credits, user }: {
   workspace: { id: string; name: string }; workspaces: { id: string; name: string }[];
-  credits: { used: number; total: number; plan: string; once?: boolean; trialDays?: number | null }; user: { name: string | null; email: string };
+  credits: { used: number; total: number; plan: string; once?: boolean; trialDays?: number | null }; user: { name: string | null; email: string; admin?: boolean };
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -68,6 +68,7 @@ export function Sidebar({ workspace, workspaces, credits, user }: {
             <div className="text-[13px] text-white/65">{credits.used} of {credits.total} used · {credits.trialDays ? `${credits.plan} trial` : `${credits.plan} plan`}</div>
             {credits.trialDays ? <div className={`text-[13px] font-semibold ${credits.trialDays <= 5 ? "text-[#fdba74]" : "text-white/85"}`}>{credits.trialDays} day{credits.trialDays === 1 ? "" : "s"} left in your trial</div> : null}
             <Link href="/settings/plan" className="text-[13px] font-semibold text-[#7fbcff] hover:text-white">{credits.plan === "Enterprise" ? "View plan" : "Upgrade plan"} →</Link>
+            {user.admin && <Link href="/admin/billing" className="mt-1 block text-[13px] font-semibold text-white/60 hover:text-white">Payments report →</Link>}
           </div>
           <div className="flex flex-col gap-2 rounded-2xl border border-white/10 p-3">
             <div className="flex items-center gap-3">

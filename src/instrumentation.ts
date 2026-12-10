@@ -7,6 +7,13 @@ export async function register() {
     const [{ startWorker, queueEnabled }, { recoverInterruptedJobs }] = await Promise.all([import("./lib/jobs/queue"), import("./lib/jobs/recover")]);
     recoverInterruptedJobs(queueEnabled() ? 180 : 15).catch((e) => console.error("[recover]", e));
     startWorker().catch((e) => console.error("[queue] failed to start", e));
+    // Trial reminder emails (3 days before a card trial's first charge): check every hour.
+    if (process.env.PAYSTACK_SECRET_KEY) {
+      const { sendTrialReminders } = await import("./lib/billing/reminders");
+      const run = () => sendTrialReminders().catch((e) => console.error("[billing] reminders", e));
+      setTimeout(run, 60_000);
+      setInterval(run, 3_600_000).unref();
+    }
   }
   const dsn = process.env.SENTRY_DSN;
   if (!dsn) return;

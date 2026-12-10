@@ -70,7 +70,16 @@ export async function buildBriefing(db: SupabaseClient, ws: { id: string; curren
 
   if (ws.plan_source === "trial" && ws.trial_ends_at) {
     const left = daysUntil(ws.trial_ends_at, now);
-    if (left > 0 && left <= 7) items.push({ tone: left <= 3 ? "urgent" : "info", text: `Your Enterprise trial ends in ${left} day${left === 1 ? "" : "s"}. After that you move to the Free plan.`, href: "/settings/plan", action: "See plans" });
+    if (left > 0 && left <= 7) {
+      const { data: bill } = await db.rpc("billing_status", { ws: ws.id });
+      const sub = (bill as { status: string; cancel_at_period_end: boolean; plan: string }[] | null)?.[0];
+      const ends = `Your Enterprise trial ends in ${left} day${left === 1 ? "" : "s"}.`;
+      if (sub?.status === "trialing" && !sub.cancel_at_period_end) {
+        if (left <= 3) items.push({ tone: "info", text: `${ends} Your chosen plan starts then, on the card you added.`, href: "/settings/plan", action: "Manage" });
+      } else {
+        items.push({ tone: left <= 3 ? "urgent" : "info", text: `${ends} Choose a plan to keep every feature, or you'll move to the Free plan.`, href: "/settings/plan", action: "See plans" });
+      }
+    }
   }
 
   const order = { urgent: 0, money: 1, info: 2 } as const;

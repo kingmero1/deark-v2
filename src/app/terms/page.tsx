@@ -25,7 +25,7 @@ export default function TermsPage() {
         { id: "plans", heading: "Plans, trial and payment", body: <>
           <ul className={ul}>
             <li>Plans, prices and credit allowances are listed on the <Link href="/pricing" className="text-brand hover:underline">pricing page</Link>. Prices are in US dollars and exclude any taxes your country charges.</li>
-            <li>Each person&apos;s first workspace gets a free trial. If you add a card to extend the trial, your chosen plan starts automatically when the trial ends unless you cancel first. We email you a reminder 3 days before the first charge.</li>
+            <li>Each person&apos;s first workspace gets a free 7-day trial without a card. If you add a card during the trial, it extends to 30 days from sign-up and your chosen plan starts automatically when it ends unless you cancel first. To check the card we charge a small amount and refund it at once. We email you a reminder 3 days before the first charge.</li>
             <li>Paid plans renew automatically each month or year until cancelled. Payments are processed by Paystack; we never see or store your full card number.</li>
             <li>Credits reset at the start of each billing period and do not roll over. Unused credits have no cash value.</li>
             <li>Cancellation and refunds are covered in our <Link href="/cancellation" className="text-brand hover:underline">cancellation and refund policy</Link>.</li>

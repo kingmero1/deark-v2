@@ -39,7 +39,7 @@ export default async function Home() {
                 Proposals, quotes, plans and tenders — drafted from your own facts. Nothing made up.
               </p>
               <div className="mt-8 flex flex-wrap gap-3 motion-safe:animate-[rise_.8s_.3s_both]">
-                <Link href="/login?mode=signup" className="btn bg-white px-6 text-brand-ink shadow-[0_8px_24px_rgba(0,0,0,.25)] hover:bg-brand-soft">Try it free for 30 days</Link>
+                <Link href="/login?mode=signup" className="btn bg-white px-6 text-brand-ink shadow-[0_8px_24px_rgba(0,0,0,.25)] hover:bg-brand-soft">Start your free trial</Link>
                 <Link href="/login" className="btn border border-white/30 px-6 text-white hover:bg-white/10">Sign in</Link>
               </div>
               <ul className="mt-8 flex flex-wrap gap-2 text-sm text-white/80 motion-safe:animate-[rise_.8s_.45s_both]" aria-label="What you can create">

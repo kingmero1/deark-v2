@@ -3,8 +3,10 @@ import { CREDIT_NOTE } from "@/lib/plans";
 const FAQ: [string, string][] = [
   ["What is a credit?", CREDIT_NOTE],
   ["What happens when I run out?", "Your documents, clients and exports keep working. New drafts pause until your credits reset on the 1st of the month or you upgrade."],
-  ["Can I pay in my local currency?", "Prices are in US dollars. Local card and bank payments, including naira through Paystack, are coming with online billing."],
+  ["How do I pay?", "By card, securely through Paystack. Prices are in US dollars; if your card is in another currency, your bank converts it."],
+  ["How does the free trial work?", "You get 7 days of Enterprise with no card. Add a card during the trial and it becomes 30 days with the full allowance. We email you 3 days before the first charge, and you can cancel in one click before then."],
   ["Do I need a card for the Free plan?", "No. Sign up, add your business facts and draft your first documents for free."],
+  ["Can I cancel any time?", "Yes, in one click from Settings → Plan. You keep your plan until the end of the period you paid for. See the cancellation and refund policy for details."],
   ["Can I change plans later?", "Yes. Move up or down at any time; yearly plans include two months free."],
 ];
 

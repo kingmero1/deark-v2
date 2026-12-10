@@ -7,7 +7,7 @@ export type Workspace = {
   id: string; name: string; currency: string; vat_rate: number; tax_label: string; brand_color: string;
   logo_path: string | null; plan: string; monthly_ai_credits: number; country: string;
   address: string | null; phone: string | null; email: string | null; website: string | null;
-  trial_ends_at: string | null; plan_source: "trial" | "paid" | "manual";
+  trial_ends_at: string | null; plan_source: "trial" | "paid" | "manual"; created_at: string;
 };
 
 /** Days left in a running trial, or null when there's no trial running. */
@@ -25,7 +25,7 @@ export async function requireWorkspace() {
 
   const { data: rows } = await supabase
     .from("members")
-    .select("role, workspaces(id, name, currency, vat_rate, tax_label, brand_color, logo_path, plan, monthly_ai_credits, country, address, phone, email, website, trial_ends_at, plan_source)")
+    .select("role, workspaces(id, name, currency, vat_rate, tax_label, brand_color, logo_path, plan, monthly_ai_credits, country, address, phone, email, website, trial_ends_at, plan_source, created_at)")
     .eq("user_id", auth.user.id);
   const list = (rows ?? []).flatMap((r) =>
     r.workspaces ? [{ role: r.role as string, ws: r.workspaces as unknown as Workspace }] : [],
@@ -34,17 +34,21 @@ export async function requireWorkspace() {
 
   const wanted = (await cookies()).get("ws")?.value;
   const current = list.find((m) => m.ws.id === wanted) ?? list[0];
-  await endExpiredTrial(current.ws);
+  await settle(current.ws);
   return { supabase, user: auth.user, ws: current.ws, role: current.role, workspaces: list.map((m) => m.ws) };
 }
 
 export const canEdit = (role: string) => role === "owner" || role === "editor";
 
-/** When a trial has ended and nobody upgraded the workspace, move it to Free (server-side only). */
-async function endExpiredTrial(ws: Workspace) {
-  if (ws.plan_source !== "trial" || !ws.trial_ends_at || ws.plan === "free" || Date.parse(ws.trial_ends_at) > Date.now()) return;
-  const { supabaseAdmin } = await import("./supabase/admin");
-  const { data } = await supabaseAdmin().from("workspaces").update({ plan: "free", monthly_ai_credits: 5 })
-    .eq("id", ws.id).eq("plan_source", "trial").select("plan, monthly_ai_credits").maybeSingle();
-  if (data) { ws.plan = data.plan; ws.monthly_ai_credits = data.monthly_ai_credits; }
+/** Move the workspace to Free once its trial, a cancelled plan or an unpaid plan has run out (server-side only). */
+async function settle(ws: Workspace) {
+  if (ws.plan === "free" || ws.plan_source === "manual") return;
+  if (ws.plan_source === "trial" && ws.trial_ends_at && Date.parse(ws.trial_ends_at) > Date.now()) return;
+  try {
+    const [{ supabaseAdmin }, { settlePlan }] = await Promise.all([import("./supabase/admin"), import("./billing")]);
+    const changed = await settlePlan(supabaseAdmin(), ws);
+    if (changed) Object.assign(ws, changed);
+  } catch (e) {
+    console.error("[billing] settle", e);
+  }
 }

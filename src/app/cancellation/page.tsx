@@ -22,7 +22,7 @@ export default function CancellationPage() {
         { id: "annual", heading: "Yearly plans", body: <p>You can get a full refund within 14 days of paying for a yearly plan. After that, cancelling stops the next renewal and you keep the plan until the year ends.</p> },
         { id: "after", heading: "What happens to your work", body: <p>Moving to Free never deletes anything. Your documents, clients, research and business profile stay, and you can still open and export them. Only new drafting is limited to the Free allowance.</p> },
         { id: "refunds", heading: "How refunds are paid", body: <p>Refunds go back to the card you paid with through Paystack, usually within 5–10 working days depending on your bank. Ask for one at <Mail to={LEGAL.supportEmail} /> with your account email; you don&apos;t need to give a reason within the windows above.</p> },
-        { id: "more", heading: "Changing plans", body: <p>Upgrading takes effect at once and you pay the difference for the rest of the period. Downgrading takes effect at your next renewal. See the <Link href="/terms" className="text-brand hover:underline">terms of service</Link> for the full rules.</p> },
+        { id: "more", heading: "Changing plans", body: <p>Switching to another plan, or between monthly and yearly, takes effect at once: you pay for the new plan and we refund the unused part of the old one to your card. See the <Link href="/terms" className="text-brand hover:underline">terms of service</Link> for the full rules.</p> },
       ]}
     />
   );

@@ -2,19 +2,26 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PLANS, type PlanId } from "@/lib/plans";
+import { checkout } from "@/app/(app)/settings/plan/actions";
 
 type Props = {
   /** Highlights the workspace's current plan (in-app). */
   current?: PlanId;
   /** Where the Free card's button goes. */
   freeHref?: string;
-  /** Paid buttons: "signup" on public pages; "contact" in-app until online payments are live. */
-  mode?: "signup" | "contact";
+  /** Paid buttons: "signup" on public pages; "checkout" in-app; "contact" when online payments are off. */
+  mode?: "signup" | "contact" | "checkout";
+  /** In-app, during a trial without a card: choosing a plan adds a card and starts the plan on this date. */
+  startsOn?: string;
+  /** In-app: the current paid billing period, so the same plan on the other period can be chosen. */
+  currentInterval?: "monthly" | "annually";
+  /** Text on the current plan's card (default "Your current plan"). */
+  currentLabel?: string;
 };
 
 const check = "M20 6 9 17l-5-5";
 
-export function PricingCards({ current, freeHref = "/login?mode=signup", mode = "signup" }: Props) {
+export function PricingCards({ current, freeHref = "/login?mode=signup", mode = "signup", startsOn, currentInterval, currentLabel }: Props) {
   const [annual, setAnnual] = useState(false);
   return (
     <div className="flex flex-col gap-6">
@@ -29,7 +36,7 @@ export function PricingCards({ current, freeHref = "/login?mode=signup", mode = 
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((p) => {
-          const isCurrent = current === p.id;
+          const isCurrent = current === p.id && (!currentInterval || currentInterval === (annual ? "annually" : "monthly"));
           const price = annual ? Math.round(p.annual / 12) : p.monthly;
           return (
             <div key={p.id} className={`card relative flex flex-col gap-4 p-6 ${p.highlight ? "border-2 border-brand shadow-[0_12px_32px_rgba(0,102,230,.12)]" : ""}`}>
@@ -46,11 +53,18 @@ export function PricingCards({ current, freeHref = "/login?mode=signup", mode = 
                 </p>
               </div>
               {isCurrent ? (
-                <span className="btn border border-line bg-canvas text-ink-2">Your current plan</span>
+                <span className="btn border border-line bg-canvas text-ink-2">{currentLabel ?? "Your current plan"}</span>
               ) : p.id === "free" ? (
-                mode === "contact" ? <span className="btn border border-line text-muted">Free forever</span> : <Link href={freeHref} className="btn-secondary">Start free</Link>
+                mode !== "signup" ? <span className="btn border border-line text-muted">Free forever</span> : <Link href={freeHref} className="btn-secondary">Start free</Link>
+              ) : mode === "checkout" ? (
+                <form action={checkout} className="flex flex-col gap-1.5">
+                  <input type="hidden" name="plan" value={p.id} />
+                  <input type="hidden" name="interval" value={annual ? "annually" : "monthly"} />
+                  <button className={`${p.highlight ? "btn-primary" : "btn-soft"} w-full whitespace-nowrap px-3`}>{current === p.id ? `Switch to ${annual ? "yearly" : "monthly"}` : current ? `Switch to ${p.name}` : `Choose ${p.name}`}</button>
+                  {startsOn && <span className="text-center text-xs text-muted">Free until {startsOn}</span>}
+                </form>
               ) : mode === "signup" ? (
-                <Link href="/login?mode=signup" className={p.highlight ? "btn-primary" : "btn-soft"}>{p.id === "enterprise" ? "Try free for 30 days" : "Start with a free trial"}</Link>
+                <Link href="/login?mode=signup" className={p.highlight ? "btn-primary" : "btn-soft"}>Start free trial</Link>
               ) : (
                 <span className={`${p.highlight ? "btn-primary" : "btn-soft"} pointer-events-none opacity-70`} aria-disabled="true">Online upgrade coming soon</span>
               )}
