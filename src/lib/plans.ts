@@ -4,7 +4,7 @@
  * Keep `credits` and `seats` in sync with private.plan_seats / private.plan_credits in the database.
  */
 export type PlanId = "free" | "plus" | "pro" | "enterprise";
-export type DocKind = "proposal" | "quote" | "invoice" | "projection" | "business_plan" | "pitch_deck" | "tender";
+export type DocKind = "proposal" | "quote" | "invoice" | "projection" | "business_plan" | "pitch_deck" | "tender" | "company_profile" | "commercial_proposal";
 
 export type Plan = {
   id: PlanId;
@@ -25,7 +25,7 @@ export type Plan = {
 };
 
 const BASIC: DocKind[] = ["proposal", "quote", "invoice"];
-const ALL: DocKind[] = ["proposal", "quote", "invoice", "projection", "business_plan", "pitch_deck", "tender"];
+const ALL: DocKind[] = ["proposal", "quote", "invoice", "projection", "business_plan", "pitch_deck", "tender", "company_profile", "commercial_proposal"];
 
 export const PLANS: Plan[] = [
   {
@@ -41,7 +41,7 @@ export const PLANS: Plan[] = [
   {
     id: "pro", name: "Pro", monthly: 49, annual: 490, credits: 75, creditsPeriod: "month", seats: 3, kinds: ALL, watermark: false, research: true, highlight: true,
     forWho: "Small teams and contractors",
-    features: ["75 credits a month", "Everything in Plus", "Bids and tenders (technical and commercial)", "Financial projections", "Business plans and pitch decks", "3 users"],
+    features: ["75 credits a month", "Everything in Plus", "Bids and tenders (technical and commercial)", "Financial projections", "Business plans and pitch decks", "Company profiles and commercial proposals", "3 users"],
   },
   {
     id: "enterprise", name: "Enterprise", monthly: 99, annual: 990, credits: 150, creditsPeriod: "month", seats: 10, kinds: ALL, watermark: false, research: true,
@@ -52,7 +52,7 @@ export const PLANS: Plan[] = [
 
 export const KIND_LABEL: Record<DocKind, string> = {
   proposal: "Proposal", quote: "Quotation", invoice: "Invoice", projection: "Financial projection",
-  business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "Bid / tender",
+  business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "Bid / tender", company_profile: "Company profile", commercial_proposal: "Commercial proposal",
 };
 
 export function planById(id: string | null | undefined): Plan {

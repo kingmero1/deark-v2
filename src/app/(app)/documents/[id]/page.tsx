@@ -35,13 +35,14 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const factNames = Object.fromEntries((facts ?? []).map((f) => [f.id, f.text.slice(0, 80)]));
   const sections = ((doc.content as { sections?: Section[] })?.sections ?? []) as Section[];
   const gaps = countGaps(doc.content);
-  const hasText = ["proposal", "business_plan", "pitch_deck", "tender"].includes(doc.kind);
+  const hasText = ["proposal", "business_plan", "pitch_deck", "tender", "company_profile", "commercial_proposal"].includes(doc.kind);
+  const priced = doc.kind === "quote" || doc.kind === "invoice" || doc.kind === "commercial_proposal";
   const generating = doc.status === "generating";
   const { data: lastJob } = await supabase.from("ai_jobs").select("status, error").eq("document_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle();
   // The score is advisory: if it fails, show the document without it rather than an error page.
   const quality = generating ? null : await qualityFor(supabase, ws, id).catch((e) => { console.error("quality check failed", id, e); return null; });
   // Internal costing: editors only, quotes and invoices only. Matched to lines by description, then position.
-  const costing = editable && (doc.kind === "quote" || doc.kind === "invoice")
+  const costing = editable && priced
     ? await supabase.from("quote_costing").select("settings, lines").eq("document_id", id).maybeSingle().then(({ data }) => {
         const saved = ((data?.lines ?? []) as { description: string; purchase: number; other: number }[]);
         const used = new Set<number>();
@@ -67,6 +68,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           <StatusPill status={doc.status} />
           {editable && (doc.kind === "proposal") && <form action={convertDocument.bind(null, id, "quote")}><button className="btn-secondary">Make quote from this</button></form>}
           {editable && doc.kind === "quote" && ["sent", "viewed", "declined", "accepted"].includes(doc.status) && <form action={newRevision.bind(null, id)}><button className="btn-secondary">New revision</button></form>}
+          {editable && doc.kind === "quote" && <Link href={`/documents/new?kind=commercial_proposal&quote=${id}${client ? `&client=${client.id}` : ""}&title=${encodeURIComponent(doc.title)}`} className="btn-secondary">Make commercial proposal</Link>}
           {editable && doc.kind === "quote" && <form action={convertDocument.bind(null, id, "invoice")}><button className="btn-secondary">Convert to invoice</button></form>}
           {editable && hasText && !generating && doc.kind !== "tender" && <form action={async () => { "use server"; await regenerate(id); }}><button className="btn-secondary">Regenerate</button></form>}
         </div>
@@ -80,15 +82,16 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-5">
-          {(doc.kind === "proposal" || doc.kind === "business_plan" || doc.kind === "pitch_deck") && !(generating && sections.length === 0) && (
+          {(doc.kind === "proposal" || doc.kind === "business_plan" || doc.kind === "pitch_deck" || doc.kind === "company_profile" || doc.kind === "commercial_proposal") && !(generating && sections.length === 0) && (
             <ContentEditor key={`${doc.updated_at}`} docId={id} initial={sections} readOnly={!editable || generating} serif={doc.kind !== "pitch_deck"} factNames={factNames} />
           )}
           {doc.kind === "business_plan" && doc.brief?.projectionId && <p className="text-sm text-muted">Financial tables come from the linked <Link className="text-brand" href={`/documents/${doc.brief.projectionId}`}>projection</Link> and appear in the export.</p>}
 
-          {(doc.kind === "quote" || doc.kind === "invoice") && (
+          {doc.kind === "commercial_proposal" && <h2 className="mt-2 font-display text-xl font-bold">Price schedule</h2>}
+          {priced && (
             <LinesEditor docId={id} mode="quote" initial={(lines ?? []).map(toRow)} catalog={(catalog ?? []).map((c) => ({ ...c, price: Number(c.price) }))}
               vatRate={Number(ws.vat_rate)} taxLabel={ws.tax_label} currency={doc.currency} discountPct={Number(doc.discount_pct)} terms={doc.terms} dueDate={doc.due_date} readOnly={!editable}
-              extras={doc.kind === "quote" ? { incoterm: doc.incoterm ?? null, delivery_place: doc.delivery_place ?? null, lead_time: doc.lead_time ?? null, warranty: doc.warranty ?? null } : undefined}
+              extras={doc.kind === "quote" || doc.kind === "commercial_proposal" ? { incoterm: doc.incoterm ?? null, delivery_place: doc.delivery_place ?? null, lead_time: doc.lead_time ?? null, warranty: doc.warranty ?? null } : undefined}
               costing={costing} />
           )}
 

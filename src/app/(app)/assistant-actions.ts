@@ -49,7 +49,7 @@ export async function askAssistant(text: string): Promise<AskResult> {
     const { output } = await aiObject({
       task: "fast", schema: Schema,
       system: `You route requests for DEARK AI, a business development app. Workflows:
-- proposal, quote, invoice, tender (analyse/respond to a tender, bid, RFQ or ITT), projection (financial model/forecast), business_plan, pitch_deck
+- proposal, quote, invoice, tender (analyse/respond to a tender, bid, RFQ or ITT), projection (financial model/forecast), business_plan, pitch_deck, company_profile (corporate profile / capability statement), commercial_proposal (full commercial offer with price schedule and terms)
 - research_client (an organisation), research_market, research_competitor, research_opportunity (a tender or project), research_question (any other question needing web research)
 - find_customers (find new customers or leads), follow_up (chase quotes or invoices awaiting a reply), strategy (a growth or revenue strategy)
 - unclear (cannot tell what they want; ask one short question in "reply")

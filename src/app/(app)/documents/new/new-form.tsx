@@ -8,7 +8,9 @@ import { LENGTHS, type DocLength } from "@/lib/jobs/templates";
 const TYPES = [
   ["proposal", "Proposal"], ["quote", "Quotation"], ["invoice", "Invoice"], ["projection", "Financial projection"],
   ["business_plan", "Business plan"], ["pitch_deck", "Pitch deck"], ["tender", "Bid / tender"],
+  ["commercial_proposal", "Commercial proposal"], ["company_profile", "Company profile"],
 ] as const;
+const AI_KINDS = ["proposal", "business_plan", "pitch_deck", "company_profile", "commercial_proposal"];
 
 type Props = {
   initialKind: string; clientId?: string; clients: { id: string; name: string }[]; currency: string; factCount: number;
@@ -19,11 +21,13 @@ type Props = {
   initialResearch?: string;
   initialTitle?: string;
   initialNeed?: string;
+  quotes: { id: string; title: string; number: string | null; client_id: string | null }[];
+  initialQuote?: string;
 };
 
 function Submit({ kind }: { kind: string }) {
   const { pending } = useFormStatus();
-  const ai = ["proposal", "business_plan", "pitch_deck"].includes(kind);
+  const ai = AI_KINDS.includes(kind);
   return <button className="btn-primary min-h-[52px] px-6 text-[17px]" disabled={pending}>{pending ? "Creating…" : ai ? "Generate draft" : "Create"}</button>;
 }
 
@@ -35,12 +39,13 @@ export function NewDocumentForm(p: Props) {
   const [length, setLength] = useState<DocLength>("standard");
   const [request, setRequest] = useState("");
   const [usedResearch, setUsedResearch] = useState<string[]>(p.initialResearch && p.research.some((r) => r.id === p.initialResearch) ? [p.initialResearch] : []);
-  const drafted = ["proposal", "business_plan", "pitch_deck", "tender"].includes(kind);
+  const [quoteId, setQuoteId] = useState(p.initialQuote && p.quotes.some((q) => q.id === p.initialQuote) ? p.initialQuote : "");
+  const drafted = [...AI_KINDS, "tender"].includes(kind);
   const hasLength = drafted && kind !== "pitch_deck";
   const credits = hasLength ? LENGTHS[length].credits : 1;
-  const usesCatalog = ["proposal", "quote", "invoice"].includes(kind);
+  const usesCatalog = ["proposal", "quote", "invoice", "company_profile"].includes(kind) || (kind === "commercial_proposal" && !quoteId);
   const strength = useMemo(() => {
-    if (!["proposal", "business_plan", "pitch_deck"].includes(kind)) return null;
+    if (!AI_KINDS.includes(kind)) return null;
     let s = 0;
     if (need.length > 120) s++; if (need.length > 300 || request.length > 300) s++;
     if (picked.length || kind !== "proposal") s++;
@@ -66,8 +71,8 @@ export function NewDocumentForm(p: Props) {
       <div className="flex flex-wrap items-start gap-5">
         <div className="card flex min-w-0 flex-[999_1_480px] flex-col gap-5 p-6">
           <label className="label">Title<input name="title" className="input" defaultValue={p.initialTitle} placeholder="e.g. Solar power for a rural health clinic" /></label>
-          {kind !== "projection" && (
-            <label className="label">Client {kind === "pitch_deck" || kind === "business_plan" ? <span className="hint">Optional</span> : null}
+          {kind !== "projection" && kind !== "company_profile" && (
+            <label className="label">Client {kind === "pitch_deck" || kind === "business_plan" || kind === "commercial_proposal" ? <span className="hint">Optional</span> : null}
               <select name="client_id" className="input" defaultValue={p.clientId ?? ""}>
                 <option value="">— None —</option>{p.clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
@@ -91,6 +96,35 @@ export function NewDocumentForm(p: Props) {
               <label className="label">The client&apos;s request <span className="hint">Optional — paste their RFQ, email or scope of work</span>
                 <textarea name="client_request" rows={6} className="textarea" value={request} onChange={(e) => setRequest(e.target.value)} maxLength={30000}
                   placeholder="Paste the text of what the client sent. The draft will answer their points in their own terms." />
+              </label>
+            </>
+          )}
+
+          {kind === "company_profile" && (
+            <>
+              <label className="label">What should the profile emphasise? <span className="hint">Optional</span>
+                <textarea name="need" rows={4} className="textarea" value={need} onChange={(e) => setNeed(e.target.value)}
+                  placeholder="e.g. Our pipeline maintenance work for IOCs in the Niger Delta; we want to win more NDT and inspection contracts." />
+                <span className="hint">The profile is written only from your confirmed business facts — anything missing is marked, never invented.</span>
+              </label>
+              <label className="label">Who will read it?<select name="audience" className="input"><option value="prospective clients">Prospective clients</option><option value="procurement and vendor registration teams">Procurement / vendor registration</option><option value="partners and investors">Partners and investors</option></select></label>
+            </>
+          )}
+
+          {kind === "commercial_proposal" && (
+            <>
+              <label className="label">Price it from a quotation <span className="hint">Recommended — its lines, terms and internal costing come across</span>
+                <select name="quote_id" className="input" value={quoteId} onChange={(e) => setQuoteId(e.target.value)}>
+                  <option value="">— No quotation: pick items from your price list below —</option>
+                  {p.quotes.map((q) => <option key={q.id} value={q.id}>{q.number ? `${q.number} · ` : ""}{q.title}</option>)}
+                </select>
+              </label>
+              <label className="label">What is the commercial offer?
+                <textarea name="need" rows={4} className="textarea" value={need} onChange={(e) => setNeed(e.target.value)} required minLength={40}
+                  placeholder="What you are supplying, to whom, and anything the client asked for on payment, delivery, validity or warranty." />
+              </label>
+              <label className="label">The client&apos;s request <span className="hint">Optional — paste their RFQ or commercial conditions</span>
+                <textarea name="client_request" rows={6} className="textarea" value={request} onChange={(e) => setRequest(e.target.value)} maxLength={30000} />
               </label>
             </>
           )}

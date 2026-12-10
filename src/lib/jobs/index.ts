@@ -1,4 +1,5 @@
 import "server-only";
+import { computeTotals } from "../calc/totals";
 import { z } from "zod";
 import * as Sentry from "@sentry/nextjs";
 import ExcelJS from "exceljs";
@@ -157,7 +158,7 @@ export async function embedPendingFacts(workspaceId: string) {
 const SectionSchema = z.object({
   paragraphs: z.array(z.object({
     text: z.string(),
-    sources: z.array(z.string()).describe("Ids of the facts, BRIEF, REQ, research (R…), FINANCIALS or price-list items this paragraph relies on; empty for approach and expertise"),
+    sources: z.array(z.string()).describe("Ids of the facts, BRIEF, REQ, research (R…), FINANCIALS, PRICES or price-list items this paragraph relies on; empty for approach and expertise"),
   })),
   bullets: z.array(z.object({ text: z.string(), sources: z.array(z.string()) })).describe("Optional list items; empty if not needed"),
   gaps: z.array(z.string()).describe("Missing information the user should add"),
@@ -226,6 +227,18 @@ async function draftContext(db: Db, { workspaceId, documentId }: JobPayload, opt
   const saved = (doc.content as { outline?: SectionPlan[] } | null)?.outline;
   const plan: SectionPlan[] = !opts.fresh && saved?.length ? saved : fixed;
 
+  // Commercial proposals quote their prices from the document's own price schedule, worked out in code.
+  let prices: Record<string, unknown> | null = null;
+  if (doc.kind === "commercial_proposal") {
+    const { data: lines } = await db.from("line_items").select("description, unit, qty, unit_price, taxable").eq("document_id", documentId).eq("workspace_id", workspaceId).order("position");
+    const t = computeTotals((lines ?? []).map((l) => ({ qty: Number(l.qty), unit_price: Number(l.unit_price), taxable: l.taxable })), { discountPct: Number(doc.discount_pct ?? 0), vatRate: Number(ws?.vat_rate ?? 0) });
+    prices = {
+      currency: doc.currency, lines: (lines ?? []).map((l) => ({ item: l.description, qty: Number(l.qty), unit: l.unit, unitPrice: Number(l.unit_price), amount: Math.round(Number(l.qty) * Number(l.unit_price) * 100) / 100 })),
+      subtotal: t.subtotal, discountPct: t.discountPct, discount: t.discount, salesTax: `${ws?.tax_label ?? "Tax"} ${t.vatRate}%`, tax: t.vat, total: t.total,
+      validUntil: doc.due_date, paymentAndOtherTerms: doc.terms, incoterm: doc.incoterm, namedPlace: doc.delivery_place, deliveryTime: doc.lead_time, warranty: doc.warranty,
+    };
+  }
+
   // The client's own request (RFQ, email, scope) and any research the user attached.
   const clientRequest = typeof brief.clientRequest === "string" ? brief.clientRequest.slice(0, 30_000) : "";
   const research = await researchContext(db, workspaceId, Array.isArray(brief.researchIds) ? (brief.researchIds as string[]) : []);
@@ -239,18 +252,21 @@ async function draftContext(db: Db, { workspaceId, documentId }: JobPayload, opt
     factsBlock(shortFacts),
     priceList.length ? `<price_list>\n${priceList.map((p) => `<item id="${p.id}">${escapeTags(`${p.name} — ${p.unit} — ${p.currency} ${p.price}${p.description ? ` — ${p.description}` : ""}`)}</item>`).join("\n")}\n</price_list>` : "",
     financials ? `<financials id="FINANCIALS">${JSON.stringify(financialsForPrompt(financials))}</financials>` : "",
+    prices ? `<prices id="PRICES">${escapeTags(JSON.stringify(prices))}</prices>` : "",
     requirementLines.length ? `<tender_requirements>\n${requirementLines.join("\n")}\n</tender_requirements>` : "",
   ].filter(Boolean).join("\n\n");
 
-  const validIds = new Set(["BRIEF", "FINANCIALS", ...(clientRequest ? ["REQ"] : []), ...research.ids, ...shortFacts.map((f) => f.id), ...priceList.map((p) => p.id)]);
+  const validIds = new Set(["BRIEF", "FINANCIALS", ...(prices ? ["PRICES"] : []), ...(clientRequest ? ["REQ"] : []), ...research.ids, ...shortFacts.map((f) => f.id), ...priceList.map((p) => p.id)]);
   const allowed = allowedNumbers([
     JSON.stringify(brief), clientRequest, research.text, ...shortFacts.map((f) => f.text),
-    ...priceList.map((p) => `${p.price} ${p.name}`), financials ? JSON.stringify(financialsForPrompt(financials)) : "",
+    ...priceList.map((p) => `${p.price} ${p.name}`), financials ? JSON.stringify(financialsForPrompt(financials)) : "", prices ? JSON.stringify(prices) : "",
   ]);
 
   const extraRules = doc.kind === "tender"
     ? "\nThis is the TECHNICAL envelope of a two-envelope tender: never mention any price, rate, total or currency amount."
-    : doc.kind === "pitch_deck" ? "\nThis is a slide: return one short headline sentence as the first paragraph and 3–4 short bullets." : "";
+    : doc.kind === "pitch_deck" ? "\nThis is a slide: return one short headline sentence as the first paragraph and 3–4 short bullets."
+    : doc.kind === "company_profile" ? "\nThis is the company's own profile for any reader, not a proposal to one client: write about the company in the first person plural (\"we\"), never address a specific client, and make no claim about the company that a FACT does not support."
+    : doc.kind === "commercial_proposal" ? "\nEvery amount, quantity, total, discount, tax, date or term must be quoted exactly from PRICES (cite \"PRICES\"); never calculate a new figure. The full price schedule is printed after the text, so do not reproduce it line by line." : "";
   const tone = brief.tone ? `\nTone: ${String(brief.tone)}.` : "";
 
   return { doc, plan, planned, standard, length, requirementLines, context, validIds, allowed, factIdMap, extraRules, tone };

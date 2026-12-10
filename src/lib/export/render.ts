@@ -53,7 +53,7 @@ function rich(text: string) {
 
 const KIND_TITLE: Record<string, string> = {
   proposal: "Proposal", quote: "Quotation", invoice: "Invoice", projection: "Financial projection",
-  business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "Technical proposal",
+  business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "Technical proposal", company_profile: "Company profile", commercial_proposal: "Commercial proposal",
 };
 
 function css(t: Template, brand: string) {
@@ -193,18 +193,19 @@ export function renderDocumentHtml(input: RenderInput) {
   const brand = color(workspace.brand_color);
   const t: Template = (["modern", "classic", "minimal", "bold"] as const).includes(doc.template) ? doc.template : "modern";
   const sections = (doc.content?.sections ?? []).map((s) => cleanSection(s));
-  const isMoney = doc.kind === "quote" || doc.kind === "invoice";
+  const isMoney = doc.kind === "quote" || doc.kind === "invoice" || doc.kind === "commercial_proposal";
   const showBoq = doc.kind === "tender" && input.envelope === "commercial";
   const kindTitle = doc.kind === "tender" && input.envelope === "commercial" ? "Commercial proposal" : KIND_TITLE[doc.kind] ?? "Document";
 
   const body = [
     sections.length && !showBoq ? sectionsHtml(sections, doc.kind === "pitch_deck") : "",
     doc.kind === "tender" && !showBoq && input.compliance ? complianceHtml(input.compliance) : "",
+    doc.kind === "commercial_proposal" && input.lines.length ? `<h2>Price schedule</h2>` : "",
     isMoney || showBoq ? linesHtml(input) : "",
     input.projection && (doc.kind === "projection" || doc.kind === "business_plan") ? projectionHtml(input.projection, doc.currency) : "",
-    doc.kind === "quote" ? quoteDetailsHtml(doc) : "",
+    doc.kind === "quote" || doc.kind === "commercial_proposal" ? quoteDetailsHtml(doc) : "",
     isMoney && doc.terms ? `<div class="terms"><strong>Terms</strong><br>${esc(doc.terms).replace(/\n/g, "<br>")}</div>` : "",
-    doc.kind === "proposal" || doc.kind === "quote" ? `<div class="sign"><div>Accepted for ${esc(client?.name ?? "the client")} — name, signature, date</div><div>For ${esc(workspace.name)}</div></div>` : "",
+    doc.kind === "proposal" || doc.kind === "quote" || doc.kind === "commercial_proposal" ? `<div class="sign"><div>Accepted for ${esc(client?.name ?? "the client")} — name, signature, date</div><div>For ${esc(workspace.name)}</div></div>` : "",
   ].join("\n");
 
   const contact = [workspace.address, workspace.phone, workspace.email, workspace.website].filter(Boolean).join(" · ");

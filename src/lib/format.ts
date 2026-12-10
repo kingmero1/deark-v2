@@ -33,5 +33,5 @@ export function shortDate(d: string | Date | null | undefined) {
 
 export const DOC_KIND_LABEL: Record<string, string> = {
   proposal: "Proposal", quote: "Quotation", invoice: "Invoice", projection: "Financial projection",
-  business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "Bid / tender",
+  business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "Bid / tender", company_profile: "Company profile", commercial_proposal: "Commercial proposal",
 };

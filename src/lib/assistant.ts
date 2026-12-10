@@ -3,7 +3,7 @@
  * with a short plan the user confirms before anything runs.
  */
 export const INTENTS = [
-  "proposal", "quote", "invoice", "tender", "projection", "business_plan", "pitch_deck",
+  "proposal", "quote", "invoice", "tender", "projection", "business_plan", "pitch_deck", "company_profile", "commercial_proposal",
   "research_client", "research_market", "research_competitor", "research_opportunity", "research_question",
   "find_customers", "follow_up", "strategy", "unclear",
 ] as const;
@@ -20,7 +20,7 @@ export type PlanAction =
   | { type: "research"; label: string; research: { kind: string; subject: string; region?: string; focus?: string; clientId?: string } }
   | { type: "none" };
 
-const DOC_KINDS = new Set(["proposal", "quote", "invoice", "tender", "projection", "business_plan", "pitch_deck"]);
+const DOC_KINDS = new Set(["proposal", "quote", "invoice", "tender", "projection", "business_plan", "pitch_deck", "company_profile", "commercial_proposal"]);
 const RESEARCH: Record<string, string> = {
   research_client: "client", research_market: "market", research_competitor: "competitor",
   research_opportunity: "opportunity", research_question: "custom", find_customers: "market", strategy: "custom",
@@ -63,6 +63,8 @@ export function guessIntent(text: string): Understood {
   if (/find (new )?(customers|clients|buyers)|prospect|leads?/.test(t)) return pick("find_customers", "I'll research who is most likely to buy from you and how they buy.", ["Search for likely buyers", "Check how each one buys", "Write a cited brief"]);
   if (/financial (model|projection)|cash ?flow|forecast|p&l/.test(t)) return pick("projection", "I'll open a financial projection for you to fill in.", ["Open a projection", "Enter your assumptions", "Get P&L, cash flow and break-even"]);
   if (/business plan/.test(t)) return pick("business_plan", "I'll start a business plan.", ["Open the brief", "Draft the plan from your facts"]);
+  if (/company profile|capability statement|corporate profile|our profile/.test(t)) return pick("company_profile", "I'll start your company profile.", ["Open the brief", "Draft it from your confirmed facts"]);
+  if (/commercial (proposal|offer|bid)/.test(t)) return pick("commercial_proposal", "I'll start a commercial proposal.", ["Open the brief", "Price it from your quote or price list", "Draft the commercial terms"]);
   if (/pitch|deck/.test(t)) return pick("pitch_deck", "I'll start a pitch deck.", ["Open the brief", "Draft the slides from your facts"]);
   if (/invoice/.test(t)) return pick("invoice", "I'll open a new invoice.", ["Pick the client and items", "Send it"]);
   if (/quot/.test(t)) return pick("quote", "I'll open a new quotation.", ["Pick the client and items", "Send it"]);

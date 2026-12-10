@@ -167,8 +167,83 @@ export function businessPlanStandard(type: PlanType): DocStandard {
 }
 
 /** Choose the standard for a drafted document. */
+// ---------- PDQS/003: company profile ----------
+const PROFILE_T = {
+  services: { id: "services_table", title: "Products and services", columns: ["Service / product", "What it includes", "Typical clients"], guidance: "One row per offering, from the price list and facts. No prices.", from: "brief" },
+  management: { id: "management_team", title: "Management team", columns: ["Name", "Position", "Relevant experience"], guidance: "Only people named in the facts, each row citing its fact. If none, return no rows.", factsOnly: true, from: "standard" },
+  assets: { id: "assets_register", title: "Assets and equipment", columns: ["Asset / equipment", "Quantity", "Capability", "Owned or leased"], guidance: "Only equipment stated in the facts, marked owned or leased exactly as the fact says.", factsOnly: true, from: "standard" },
+  certifications: { id: "certifications", title: "Certifications, licences and permits", columns: ["Certification / licence", "Issued by", "Scope", "Valid until"], guidance: "Only certifications and licences stated in the facts; 'Not stated' where a detail is missing.", factsOnly: true, from: "brief" },
+} satisfies Record<string, TableSpec>;
+
+export const COMPANY_PROFILE_STANDARD: DocStandard = {
+  code: "DEARK/PDQS/003",
+  name: "Company profile",
+  purpose: "Show any prospective customer or partner who the company is, what it does, what it can deliver and why it can be trusted — persuasive, but with no unsupported claim.",
+  questions: ["Who are you?", "What do you do and for whom?", "What can you deliver?", "Why should we engage you?"],
+  closing: ["contact"],
+  sections: [
+    { id: "intro", heading: "Corporate introduction", need: "mandatory", weight: 0.8, guidance: "Who the company is and what it does, in two short paragraphs, from the facts and BRIEF. Not addressed to any single client." },
+    { id: "about", heading: "About us", need: "mandatory", weight: 1, guidance: "History, background and identity: founding year, growth and milestones only from facts." },
+    { id: "corporate", heading: "Corporate information", need: "conditional", weight: 0.4, guidance: "Registration, headquarters and operating locations, only from facts and the company details." },
+    { id: "vision", heading: "Vision, mission and values", need: "conditional", weight: 0.5, guidance: "Use the company's own vision, mission and values when the facts or BRIEF state them; otherwise one [needs info: vision, mission and values] tag. Never write generic slogans." },
+    { id: "services", heading: "Products and services", need: "mandatory", weight: 1.4, guidance: "Each offering described concretely: what it includes and the problem it solves.", table: PROFILE_T.services },
+    { id: "industries", heading: "Industries served", need: "mandatory", weight: 0.6, guidance: "Sectors and customer types the company serves, from facts and the price list." },
+    { id: "capabilities", heading: "Technical capabilities", need: "mandatory", weight: 1.1, guidance: "Expertise, methods, technology and operational capacity. Describe approach and know-how freely; numbers and claims about the company only from facts." },
+    { id: "advantages", heading: "Why choose us", need: "mandatory", weight: 0.8, guidance: "Reasons to engage the company, each one backed by a fact. No superlatives without evidence." },
+    { id: "management", heading: "Management team", need: "conditional", weight: 0.6, guidance: "Leadership from facts.", table: PROFILE_T.management },
+    { id: "organisation", heading: "Organisation", need: "conditional", from: "standard", weight: 0.4, guidance: "How the company is organised: departments and functions, from facts." },
+    { id: "assets", heading: "Assets and equipment", need: "conditional", weight: 0.6, guidance: "Owned, leased or available resources, accurately identified.", table: PROFILE_T.assets },
+    { id: "experience", heading: "Project experience", need: "mandatory", weight: 1.2, guidance: "Completed and ongoing projects from facts only.", table: T.experience },
+    { id: "clients", heading: "Clients and partners", need: "conditional", weight: 0.5, guidance: "Only clients and partners named in the facts." },
+    { id: "quality", heading: "Quality, HSE and compliance", need: "mandatory", from: "standard", weight: 0.9, guidance: "Quality policy, health, safety and environment commitments and the licences held; held certifications only from facts.", table: PROFILE_T.certifications },
+    { id: "coverage", heading: "Where we work", need: "conditional", weight: 0.4, guidance: "Countries, regions and operating locations from facts." },
+    { id: "esg", heading: "Sustainability and community", need: "conditional", from: "detailed", weight: 0.4, guidance: "Commitments and initiatives from facts only." },
+    { id: "contact", heading: "Contact us", need: "mandatory", weight: 0.2, guidance: "One sentence inviting the reader to get in touch, using the address, phone, email and website in the company details exactly. No gaps for details that are present." },
+  ],
+};
+
+// ---------- PDQS/005: commercial proposal ----------
+const COMMERCIAL_T = {
+  payments: { id: "payment_schedule", title: "Payment milestone schedule", columns: ["Milestone", "Share of contract value", "Amount", "Trigger"], guidance: "Milestones and shares only from PRICES terms, the BRIEF or the client request; amounts computed only if a share and the total in PRICES are both given, otherwise 'To be agreed'.", from: "brief" },
+  register: { id: "assumptions_register", title: "Assumptions and exclusions register", columns: ["Item", "Assumption or exclusion", "Commercial effect"], guidance: "What the price assumes and what it excludes, from the BRIEF, client request and terms.", from: "brief" },
+  deviations: { id: "deviations_register", title: "Commercial deviations register", columns: ["Client requirement", "Our position", "Reason"], guidance: "Only where the client request asks for something the offer does not meet. If none, return no rows.", from: "standard" },
+  compliance: { id: "commercial_compliance", title: "Commercial compliance matrix", columns: ["Commercial requirement", "Complies", "Reference"], guidance: "Commercial conditions in the client request (payment, validity, currency, delivery, warranty, security) and whether the offer meets each.", from: "standard" },
+} satisfies Record<string, TableSpec>;
+
+export const COMMERCIAL_PROPOSAL_STANDARD: DocStandard = {
+  code: "DEARK/PDQS/005",
+  name: "Commercial proposal",
+  purpose: "Set out the complete commercial offer: what is supplied, how it is priced, the total value, payment and delivery, and the conditions — so commercial evaluators can approve it.",
+  questions: ["What exactly is offered?", "How is it priced and what does it cost?", "On what terms?", "What is excluded and what are the risks?"],
+  closing: ["value", "acceptance"],
+  sections: [
+    { id: "summary", heading: "Executive summary", need: "mandatory", weight: 0.9, guidance: "The commercial offer in brief: what is supplied, the total value quoted exactly from PRICES, the main terms." },
+    { id: "requirements", heading: "Understanding of your requirements", need: "mandatory", weight: 0.9, guidance: "The client's commercial needs and constraints in their own terms from the client request." },
+    { id: "scope", heading: "Scope of supply and services", need: "mandatory", weight: 1, guidance: "Goods, services and responsibilities included, matching the price schedule lines.", table: T.scope },
+    { id: "solution", heading: "Commercial solution", need: "conditional", weight: 0.7, guidance: "How the transaction or service delivery is structured." },
+    { id: "pricing_basis", heading: "Basis of pricing", need: "mandatory", weight: 0.8, guidance: "How the prices are built (unit rates, lump sums, what each line covers) and the assumptions behind them. Refer to the price schedule that follows the document text; never restate line prices from memory." },
+    { id: "commercial_summary", heading: "Commercial summary", need: "mandatory", weight: 0.5, guidance: "Total contract value, discount and tax quoted exactly from PRICES, and the currency." },
+    { id: "payment", heading: "Payment terms", need: "mandatory", weight: 0.7, guidance: "Deposits, milestones and credit periods from the terms in PRICES, the BRIEF or client request; otherwise [needs info: payment terms].", table: COMMERCIAL_T.payments },
+    { id: "delivery", heading: "Delivery schedule and terms", need: "mandatory", weight: 0.7, guidance: "Delivery or completion commitments and the Incoterm and named place from PRICES; otherwise [needs info: delivery terms]." },
+    { id: "taxes", heading: "Taxes and duties", need: "mandatory", from: "standard", weight: 0.4, guidance: "Which taxes are included (the sales tax in PRICES) and who pays any duties." },
+    { id: "currency", heading: "Currency and exchange rate", need: "conditional", weight: 0.3, guidance: "Currency of the offer from PRICES and any exchange-rate basis stated." },
+    { id: "validity", heading: "Price validity", need: "mandatory", weight: 0.3, guidance: "Validity from PRICES (valid until date) or terms; otherwise [needs info: validity period]." },
+    { id: "adjustment", heading: "Price adjustment", need: "conditional", from: "standard", weight: 0.3, guidance: "Inflation, FX or commodity adjustment only if the BRIEF or terms provide for it." },
+    { id: "warranty", heading: "Warranty and guarantees", need: "mandatory", from: "standard", weight: 0.4, guidance: "Warranty from PRICES; otherwise [needs info: warranty]." },
+    { id: "security", heading: "Performance security", need: "conditional", weight: 0.3, guidance: "Bonds, guarantees or insurance only where the client request requires them." },
+    { id: "compliance", heading: "Commercial compliance", need: "conditional", from: "standard", weight: 0.6, guidance: "How the offer meets the client's commercial conditions.", table: COMMERCIAL_T.compliance },
+    { id: "assumptions", heading: "Commercial assumptions and exclusions", need: "mandatory", weight: 0.7, guidance: "The basis of the offer and what is not included.", table: COMMERCIAL_T.register },
+    { id: "deviations", heading: "Commercial deviations", need: "conditional", from: "standard", weight: 0.4, guidance: "Exceptions to the client's requirements.", table: COMMERCIAL_T.deviations },
+    { id: "risk", heading: "Risk allocation", need: "conditional", from: "standard", weight: 0.5, guidance: "Who carries which commercial risk (price, FX, delay, site conditions)." },
+    { id: "value", heading: "Value to you", need: "mandatory", weight: 0.6, guidance: "Financial and operational benefits to the client, without invented figures." },
+    { id: "acceptance", heading: "Acceptance and authorisation", need: "mandatory", weight: 0.3, guidance: "How to accept: sign below or accept online via the link it was sent with; what happens next. No gaps for contact details or acceptance." },
+  ],
+};
+
 export function standardFor(kind: string, brief: Record<string, unknown>, length: DocLength): DocStandard | null {
   if (kind === "proposal") return PROPOSAL_STANDARD;
+  if (kind === "company_profile") return COMPANY_PROFILE_STANDARD;
+  if (kind === "commercial_proposal") return COMMERCIAL_PROPOSAL_STANDARD;
   if (kind === "tender") return TENDER_TECH_STANDARD;
   if (kind === "business_plan") return businessPlanStandard(planTypeFor(String(brief.audience ?? ""), length));
   return null;

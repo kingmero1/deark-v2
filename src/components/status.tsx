@@ -12,5 +12,5 @@ export function StatusPill({ status }: { status: string }) {
 }
 
 export const KIND_COLOR: Record<string, string> = {
-  proposal: "#0066E6", quote: "#0E8A6A", invoice: "#0E8A6A", projection: "#C2410C", business_plan: "#BE185D", pitch_deck: "#BE185D", tender: "#011D4D",
+  proposal: "#0066E6", quote: "#0E8A6A", invoice: "#0E8A6A", projection: "#C2410C", business_plan: "#BE185D", pitch_deck: "#BE185D", tender: "#011D4D", company_profile: "#6D28D9", commercial_proposal: "#0E8A6A",
 };

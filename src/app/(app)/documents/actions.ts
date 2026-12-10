@@ -18,9 +18,9 @@ import { effectivePlan } from "@/lib/plans";
 import { LENGTHS, lengthOf } from "@/lib/jobs/templates";
 import { qualityFor } from "@/lib/quality/load";
 
-const KINDS = ["proposal", "quote", "invoice", "projection", "business_plan", "pitch_deck", "tender"] as const;
+const KINDS = ["proposal", "quote", "invoice", "projection", "business_plan", "pitch_deck", "tender", "company_profile", "commercial_proposal"] as const;
 type Kind = (typeof KINDS)[number];
-const DRAFTED: Kind[] = ["proposal", "business_plan", "pitch_deck"];
+const DRAFTED: Kind[] = ["proposal", "business_plan", "pitch_deck", "company_profile", "commercial_proposal"];
 const REVISE_CREDITS = 0; // section rewrites are free but rate-limited and cost-tracked
 const str = (v: FormDataEntryValue | null) => (v == null ? "" : String(v).trim());
 
@@ -39,15 +39,16 @@ export async function createDocument(form: FormData) {
     length: str(form.get("length")) || undefined,
     clientRequest: str(form.get("client_request")).slice(0, 30_000),
     researchIds: form.getAll("research").map(String).filter(Boolean).slice(0, 5),
+    quoteId: str(form.get("quote_id")),
   }).filter(([, v]) => v !== "" && v !== undefined && !(Array.isArray(v) && !v.length)));
 
   let number: string | null = null;
-  if (kind === "quote" || kind === "invoice" || kind === "tender" || kind === "proposal") {
+  if (kind === "quote" || kind === "invoice" || kind === "tender" || kind === "proposal" || kind === "commercial_proposal") {
     const { data } = await supabase.rpc("next_doc_number", { ws: ws.id, doc_kind: kind });
     number = data as string;
   }
-  const title = str(form.get("title")) || ({ proposal: "New proposal", quote: "New quotation", invoice: "New invoice", projection: "Financial projection", business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "New tender" } as const)[kind];
-  const due = kind === "quote" ? new Date(Date.now() + 30 * 864e5) : kind === "invoice" ? new Date(Date.now() + 14 * 864e5) : null;
+  const title = str(form.get("title")) || ({ proposal: "New proposal", quote: "New quotation", invoice: "New invoice", projection: "Financial projection", business_plan: "Business plan", pitch_deck: "Pitch deck", tender: "New tender", company_profile: `${ws.name} — company profile`, commercial_proposal: "Commercial proposal" } as const)[kind];
+  const due = kind === "quote" || kind === "commercial_proposal" ? new Date(Date.now() + 30 * 864e5) : kind === "invoice" ? new Date(Date.now() + 14 * 864e5) : null;
 
   const { data: doc, error } = await supabase.from("documents").insert({
     workspace_id: ws.id, kind, title, client_id: clientId, deal_id: str(form.get("deal_id")) || null, number, brief,
@@ -56,7 +57,21 @@ export async function createDocument(form: FormData) {
   }).select("id").single();
   if (error || !doc) throw new Error(error?.message ?? "Could not create document");
 
-  if (kind === "quote" || kind === "invoice") {
+  if (kind === "commercial_proposal" && brief.quoteId) {
+    // Price it from an existing quotation: its lines, delivery terms, discount, terms and internal costing.
+    const { data: q } = await supabase.from("documents").select("id, kind, discount_pct, terms, due_date, incoterm, delivery_place, lead_time, warranty, currency, client_id").eq("id", String(brief.quoteId)).eq("workspace_id", ws.id).maybeSingle();
+    if (q && q.kind === "quote") {
+      await supabase.from("documents").update({
+        discount_pct: q.discount_pct, terms: q.terms, due_date: q.due_date, incoterm: q.incoterm, delivery_place: q.delivery_place, lead_time: q.lead_time, warranty: q.warranty,
+        currency: q.currency, source_document_id: q.id, ...(clientId ? {} : { client_id: q.client_id }),
+      }).eq("id", doc.id);
+      const { data: ql } = await supabase.from("line_items").select("*").eq("document_id", q.id).order("position");
+      if (ql?.length) await supabase.from("line_items").insert(ql.map((l) => { const { id: _id, created_at: _c, ...rest } = l; void _id; void _c; return { ...rest, document_id: doc.id }; }));
+      const { data: qc } = await supabase.from("quote_costing").select("settings, lines").eq("document_id", q.id).maybeSingle();
+      if (qc) await supabase.from("quote_costing").insert({ document_id: doc.id, workspace_id: ws.id, settings: qc.settings, lines: qc.lines });
+    }
+    await recomputeTotals(doc.id);
+  } else if (kind === "quote" || kind === "invoice" || kind === "commercial_proposal") {
     if (catalogItemIds.length) {
       const { data: items } = await supabase.from("catalog_items").select("*").in("id", catalogItemIds).eq("workspace_id", ws.id);
       await supabase.from("line_items").insert((items ?? []).map((it, i) => ({
@@ -239,7 +254,7 @@ export async function saveCosting(docId: string, json: string) {
   const { supabase, ws } = await editorContext();
   const input = CostingSchema.parse(JSON.parse(json));
   const { data: doc } = await supabase.from("documents").select("id, kind").eq("id", docId).eq("workspace_id", ws.id).maybeSingle();
-  if (!doc || (doc.kind !== "quote" && doc.kind !== "invoice")) throw new Error("Not found");
+  if (!doc || !["quote", "invoice", "commercial_proposal"].includes(doc.kind)) throw new Error("Not found");
   const { error } = await supabase.from("quote_costing").upsert({ document_id: docId, workspace_id: ws.id, settings: input.settings, lines: input.lines, updated_at: new Date().toISOString() });
   if (error) throw new Error(error.message);
 }

@@ -7,6 +7,8 @@ describe("assistant routing", () => {
   it.each([
     ["Find new customers for my business", "find_customers"],
     ["Prepare a business proposal", "proposal"],
+    ["Update our company profile for vendor registration", "company_profile"],
+    ["Prepare a commercial proposal for the Shell RFQ", "commercial_proposal"],
     ["Analyse this tender", "tender"],
     ["Develop a five-year financial model", "projection"],
     ["Follow up on my outstanding quotations", "follow_up"],

@@ -12,7 +12,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   let q = supabase.from("documents").select("id, title, kind, status, number, totals, updated_at, clients(name)").eq("workspace_id", ws.id).order("updated_at", { ascending: false }).limit(200);
   if (kind && DOC_KIND_LABEL[kind]) q = q.eq("kind", kind);
   // Sent or viewed with no answer yet, and overdue invoices.
-  if (followUp) q = q.in("kind", ["proposal", "quote", "invoice", "tender"]).in("status", ["sent", "viewed", "overdue"]).order("updated_at", { ascending: true });
+  if (followUp) q = q.in("kind", ["proposal", "quote", "invoice", "tender", "commercial_proposal"]).in("status", ["sent", "viewed", "overdue"]).order("updated_at", { ascending: true });
   const { data: docs } = await q;
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-5">

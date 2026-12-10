@@ -38,7 +38,7 @@ async function documentContext(db: SupabaseClient, ws: Ws, id: string): Promise<
   const sections = (Array.isArray((doc.content as { sections?: unknown })?.sections) ? (doc.content as { sections: GapSection[] }).sections : []).map((s) => ({ ...s, paragraphs: s.paragraphs ?? [], bullets: s.bullets ?? [], gaps: s.gaps ?? [] }));
   const gaps = findGaps(sections);
   const quality = doc.status === "generating" ? null : await qualityFor(db, ws, id).catch(() => null);
-  const money_ = doc.kind === "quote" || doc.kind === "invoice";
+  const money_ = doc.kind === "quote" || doc.kind === "invoice" || doc.kind === "commercial_proposal";
   const { data: lines } = money_ ? await db.from("line_items").select("description, qty, unit, unit_price").eq("document_id", id).order("position").limit(60) : { data: null };
 
   let budget = 14_000;
