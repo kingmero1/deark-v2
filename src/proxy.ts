@@ -4,6 +4,15 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC = ["/pricing", "/login", "/auth", "/d/", "/api/inngest", "/api/webhooks", "/_next", "/favicon"];
 
 export async function proxy(request: NextRequest) {
+  // One public address: once CANONICAL_HOST is set (e.g. deark.ai), www and the old
+  // Railway address redirect there, keeping the path (so earlier client links still work).
+  const canonical = process.env.CANONICAL_HOST;
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(":")[0].toLowerCase();
+  if (canonical && host && host !== canonical && (host === `www.${canonical}` || host.endsWith(".up.railway.app"))) {
+    const url = new URL(request.nextUrl.pathname + request.nextUrl.search, `https://${canonical}`);
+    return NextResponse.redirect(url, 308);
+  }
+
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
