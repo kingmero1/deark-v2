@@ -3,7 +3,7 @@
  * Prices are USD. Annual = 10 × monthly (2 months free), paid upfront.
  * Keep `credits` and `seats` in sync with private.plan_seats / private.plan_credits in the database.
  */
-export type PlanId = "free" | "plus" | "pro" | "business";
+export type PlanId = "free" | "plus" | "pro" | "enterprise";
 export type DocKind = "proposal" | "quote" | "invoice" | "projection" | "business_plan" | "pitch_deck" | "tender";
 
 export type Plan = {
@@ -44,7 +44,7 @@ export const PLANS: Plan[] = [
     features: ["75 credits a month", "Everything in Plus", "Bids and tenders (technical and commercial)", "Financial projections", "Business plans and pitch decks", "3 users"],
   },
   {
-    id: "business", name: "Business", monthly: 99, annual: 990, credits: 150, creditsPeriod: "month", seats: 10, kinds: ALL, watermark: false, research: true,
+    id: "enterprise", name: "Enterprise", monthly: 99, annual: 990, credits: 150, creditsPeriod: "month", seats: 10, kinds: ALL, watermark: false, research: true,
     forWho: "Larger teams in oil & gas, construction and projects",
     features: ["150 credits a month", "Everything in Pro", "10 users", "Branded templates", "Priority support"],
   },
@@ -56,6 +56,7 @@ export const KIND_LABEL: Record<DocKind, string> = {
 };
 
 export function planById(id: string | null | undefined): Plan {
+  if (id === "business") id = "enterprise"; // old name, kept so a deploy and the database rename can land in either order
   return PLANS.find((p) => p.id === id) ?? PLANS[0];
 }
 
@@ -66,7 +67,7 @@ export function planFor(kind: DocKind): Plan {
 
 /**
  * What a workspace can actually do. During the beta, BETA_ALL_ACCESS=true opens every feature
- * and gives at least the Business allowance, so testers aren't blocked before payments exist.
+ * and gives at least the Enterprise allowance, so testers aren't blocked before payments exist.
  */
 export function effectivePlan(plan: string, monthlyCredits: number, betaAllAccess = process.env.BETA_ALL_ACCESS === "true") {
   const p = planById(plan);

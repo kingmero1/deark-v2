@@ -67,7 +67,7 @@ export function Sidebar({ workspace, workspaces, credits, user }: {
             <div className="h-1.5 rounded-full bg-white/15"><div className="h-1.5 rounded-full bg-[#4da3ff]" style={{ width: `${pct}%` }} /></div>
             <div className="text-[13px] text-white/65">{credits.used} of {credits.total} used · {credits.trialDays ? `${credits.plan} trial` : `${credits.plan} plan`}</div>
             {credits.trialDays ? <div className={`text-[13px] font-semibold ${credits.trialDays <= 5 ? "text-[#fdba74]" : "text-white/85"}`}>{credits.trialDays} day{credits.trialDays === 1 ? "" : "s"} left in your trial</div> : null}
-            <Link href="/settings/plan" className="text-[13px] font-semibold text-[#7fbcff] hover:text-white">{credits.plan === "Business" ? "View plan" : "Upgrade plan"} →</Link>
+            <Link href="/settings/plan" className="text-[13px] font-semibold text-[#7fbcff] hover:text-white">{credits.plan === "Enterprise" ? "View plan" : "Upgrade plan"} →</Link>
           </div>
           <div className="flex flex-col gap-2 rounded-2xl border border-white/10 p-3">
             <div className="flex items-center gap-3">

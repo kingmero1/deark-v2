@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { supabaseServer } from "@/lib/supabase/server";
+import { LEGAL } from "@/lib/legal";
 
 export type AuthState = { error?: string; message?: string };
 
@@ -18,11 +19,12 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
 }
 
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
+  if (form.get("accept") !== "on") return { error: "Please agree to the Terms of service and Privacy policy to continue." };
   const supabase = await supabaseServer();
   const origin = process.env.APP_URL || (await headers()).get("origin") || "";
   const { data, error } = await supabase.auth.signUp({
     email: String(form.get("email")), password: String(form.get("password")),
-    options: { emailRedirectTo: `${origin}/auth/callback?next=/onboarding`, data: { full_name: String(form.get("name") ?? "") } },
+    options: { emailRedirectTo: `${origin}/auth/callback?next=/onboarding`, data: { full_name: String(form.get("name") ?? ""), terms_accepted_at: new Date().toISOString(), terms_version: LEGAL.updated } },
   });
   if (error) return { error: error.message };
   if (data.session) redirect("/onboarding");

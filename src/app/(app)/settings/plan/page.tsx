@@ -36,11 +36,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
       {trialDays ? (
         <div role="status" className="rounded-2xl border border-[#b3d1fb] bg-brand-soft p-5 text-brand-ink">
-          <strong>You&apos;re on a free 30-day Business trial — {trialDays} day{trialDays === 1 ? "" : "s"} left.</strong> Every feature is on. When it ends you move to the Free plan unless you upgrade; your documents stay.
+          <strong>You&apos;re on a free 30-day Enterprise trial — {trialDays} day{trialDays === 1 ? "" : "s"} left.</strong> Every feature is on. When it ends you move to the Free plan unless you upgrade; your documents stay.
         </div>
       ) : trialEnded ? (
         <div role="status" className="rounded-2xl border border-[#f5d48a] bg-warn-soft p-5 text-warn">
-          <strong>Your Business trial has ended</strong> and you&apos;re now on Free. Your documents, clients and research are all still here. Upgrade to keep drafting, researching and bidding.
+          <strong>Your Enterprise trial has ended</strong> and you&apos;re now on Free. Your documents, clients and research are all still here. Upgrade to keep drafting, researching and bidding.
         </div>
       ) : null}
       <section className="card flex flex-wrap items-center gap-6 p-6" aria-label="Current plan">

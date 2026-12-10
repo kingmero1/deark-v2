@@ -70,7 +70,7 @@ export async function buildBriefing(db: SupabaseClient, ws: { id: string; curren
 
   if (ws.plan_source === "trial" && ws.trial_ends_at) {
     const left = daysUntil(ws.trial_ends_at, now);
-    if (left > 0 && left <= 7) items.push({ tone: left <= 3 ? "urgent" : "info", text: `Your Business trial ends in ${left} day${left === 1 ? "" : "s"}. After that you move to the Free plan.`, href: "/settings/plan", action: "See plans" });
+    if (left > 0 && left <= 7) items.push({ tone: left <= 3 ? "urgent" : "info", text: `Your Enterprise trial ends in ${left} day${left === 1 ? "" : "s"}. After that you move to the Free plan.`, href: "/settings/plan", action: "See plans" });
   }
 
   const order = { urgent: 0, money: 1, info: 2 } as const;

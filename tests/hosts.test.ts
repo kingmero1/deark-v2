@@ -23,6 +23,15 @@ describe("address routing", () => {
     expect(where(await proxy(req("https://deark-ai-production.up.railway.app/d/abc")))).toBe("https://app.deark.ai/d/abc");
   });
 
+  it("serves terms, privacy, cancellation and support from the website", async () => {
+    split();
+    const { proxy } = await import("../src/proxy");
+    for (const p of ["/terms", "/privacy", "/cancellation", "/support"]) {
+      expect(where(await proxy(req(`https://deark.ai${p}`)))).toBeNull();
+      expect(where(await proxy(req(`https://app.deark.ai${p}`)))).toBe(`https://deark.ai${p}`);
+    }
+  });
+
   it("does nothing until the addresses are set", async () => {
     delete process.env.MARKETING_HOST; delete process.env.APP_HOST; delete process.env.CANONICAL_HOST;
     const { proxy } = await import("../src/proxy");

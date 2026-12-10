@@ -1,10 +1,11 @@
+import { LEGAL_PATHS } from "@/lib/legal";
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/pricing", "/login", "/auth", "/d/", "/api/inngest", "/api/webhooks", "/_next", "/favicon"];
+const PUBLIC = [...LEGAL_PATHS, "/pricing", "/login", "/auth", "/d/", "/api/inngest", "/api/webhooks", "/_next", "/favicon"];
 
 /** Pages that belong on the public website rather than in the app. */
-const SITE_PATHS = ["/pricing", "/terms", "/privacy", "/robots.txt", "/sitemap.xml", "/brand/", "/icon", "/apple-icon"];
+const SITE_PATHS = ["/pricing", ...LEGAL_PATHS, "/robots.txt", "/sitemap.xml", "/brand/", "/icon", "/apple-icon"];
 const isSitePath = (p: string) => p === "/" || SITE_PATHS.some((x) => p.startsWith(x));
 
 /**
@@ -26,7 +27,7 @@ function routeHost(request: NextRequest) {
     if (host.endsWith(".up.railway.app")) return go(isSitePath(pathname) && pathname !== "/" ? site : app, pathname === "/" ? "/dashboard" : pathname);
     if (host === site && !isSitePath(pathname)) return go(app);
     if (host === app && pathname === "/") return go(app, "/dashboard");
-    if (host === app && pathname.startsWith("/pricing")) return go(site);
+    if (host === app && (pathname.startsWith("/pricing") || LEGAL_PATHS.includes(pathname))) return go(site);
     return null;
   }
   const canonical = process.env.CANONICAL_HOST;

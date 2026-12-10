@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SiteFooter } from "@/components/site-footer";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 import { Logo } from "@/components/logo";
@@ -66,11 +67,7 @@ export default async function Home() {
         </ol>
       </section>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted">
-          <Logo height={24} /><span><Link href="/pricing" className="hover:text-brand">Pricing</Link> · © {new Date().getFullYear()} DEARK AI</span>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

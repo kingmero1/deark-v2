@@ -50,7 +50,7 @@ export function PricingCards({ current, freeHref = "/login?mode=signup", mode = 
               ) : p.id === "free" ? (
                 mode === "contact" ? <span className="btn border border-line text-muted">Free forever</span> : <Link href={freeHref} className="btn-secondary">Start free</Link>
               ) : mode === "signup" ? (
-                <Link href="/login?mode=signup" className={p.highlight ? "btn-primary" : "btn-soft"}>{p.id === "business" ? "Try free for 30 days" : "Start with a free trial"}</Link>
+                <Link href="/login?mode=signup" className={p.highlight ? "btn-primary" : "btn-soft"}>{p.id === "enterprise" ? "Try free for 30 days" : "Start with a free trial"}</Link>
               ) : (
                 <span className={`${p.highlight ? "btn-primary" : "btn-soft"} pointer-events-none opacity-70`} aria-disabled="true">Online upgrade coming soon</span>
               )}
