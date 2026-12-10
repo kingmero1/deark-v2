@@ -3,15 +3,40 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const PUBLIC = ["/pricing", "/login", "/auth", "/d/", "/api/inngest", "/api/webhooks", "/_next", "/favicon"];
 
-export async function proxy(request: NextRequest) {
-  // One public address: once CANONICAL_HOST is set (e.g. deark.ai), www and the old
-  // Railway address redirect there, keeping the path (so earlier client links still work).
-  const canonical = process.env.CANONICAL_HOST;
+/** Pages that belong on the public website rather than in the app. */
+const SITE_PATHS = ["/pricing", "/terms", "/privacy", "/robots.txt", "/sitemap.xml", "/brand/", "/icon", "/apple-icon"];
+const isSitePath = (p: string) => p === "/" || SITE_PATHS.some((x) => p.startsWith(x));
+
+/**
+ * Addresses. Two modes, both off until their variables are set:
+ * - Split (MARKETING_HOST=deark.ai, APP_HOST=app.deark.ai): the website lives on deark.ai and
+ *   everything else (sign-in, the app, client links, API) on app.deark.ai.
+ * - Single (CANONICAL_HOST=deark.ai): one address for everything.
+ * In both, www and the old *.up.railway.app address redirect, keeping the path.
+ */
+function routeHost(request: NextRequest) {
   const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(":")[0].toLowerCase();
-  if (canonical && host && host !== canonical && (host === `www.${canonical}` || host.endsWith(".up.railway.app"))) {
-    const url = new URL(request.nextUrl.pathname + request.nextUrl.search, `https://${canonical}`);
-    return NextResponse.redirect(url, 308);
+  if (!host) return null;
+  const { pathname, search } = request.nextUrl;
+  const go = (to: string, path = pathname) => NextResponse.redirect(new URL(path + search, `https://${to}`), 308);
+  const site = process.env.MARKETING_HOST, app = process.env.APP_HOST;
+
+  if (site && app) {
+    if (host === `www.${site}`) return go(site);
+    if (host.endsWith(".up.railway.app")) return go(isSitePath(pathname) && pathname !== "/" ? site : app, pathname === "/" ? "/dashboard" : pathname);
+    if (host === site && !isSitePath(pathname)) return go(app);
+    if (host === app && pathname === "/") return go(app, "/dashboard");
+    if (host === app && pathname.startsWith("/pricing")) return go(site);
+    return null;
   }
+  const canonical = process.env.CANONICAL_HOST;
+  if (canonical && host !== canonical && (host === `www.${canonical}` || host.endsWith(".up.railway.app"))) return go(canonical);
+  return null;
+}
+
+export async function proxy(request: NextRequest) {
+  const routed = routeHost(request);
+  if (routed) return routed;
 
   let response = NextResponse.next({ request });
   const supabase = createServerClient(

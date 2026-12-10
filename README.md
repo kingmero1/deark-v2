@@ -127,3 +127,7 @@ Plans live in `src/lib/plans.ts` (Free $0 · Plus $19 · Pro $49 · Business $99
 - **Tables** are structured data (`section.table`), editable in the editor and rendered in exports. "Relevant experience" rows must cite a confirmed fact; unsourced rows are dropped.
 - **Tender exports** add a live technical compliance matrix from the extracted requirements.
 - **Quality score** (`src/lib/quality/`, PDQS/014): automatic checks give a score, a readiness level (Incomplete → Premium quality) and issues to fix. Critical failures — a quotation total that doesn't match its lines, no line items or customer, an unanswered mandatory tender requirement, prices in a technical envelope — block sending unless the user confirms they've checked them.
+
+## Addresses
+
+Split setup (recommended): `MARKETING_HOST=deark.ai`, `APP_HOST=app.deark.ai`, `APP_URL=https://app.deark.ai`. deark.ai serves the landing page, pricing and legal pages; everything else redirects to app.deark.ai; www and the Railway address redirect too. Supabase Site URL: `https://app.deark.ai`. Leave these empty until the domains are active on Railway.

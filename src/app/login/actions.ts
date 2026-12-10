@@ -32,7 +32,8 @@ export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
 export async function signOut() {
   const supabase = await supabaseServer();
   await supabase.auth.signOut();
-  redirect("/");
+  // With the split setup, signing out returns to the public website.
+  redirect(process.env.MARKETING_HOST ? `https://${process.env.MARKETING_HOST}` : "/");
 }
 
 export async function requestPasswordReset(_: AuthState, form: FormData): Promise<AuthState> {
