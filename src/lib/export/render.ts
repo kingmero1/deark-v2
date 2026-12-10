@@ -15,12 +15,14 @@ export type RenderInput = {
     discount_pct: number; terms: string | null; template: Template; content: { sections?: Section[] } | null;
     revision?: number | null; incoterm?: string | null; delivery_place?: string | null; lead_time?: string | null; warranty?: string | null;
   };
-  workspace: { name: string; brand_color: string; vat_rate: number; tax_label?: string; logoUrl?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null; watermark?: boolean };
+  workspace: { name: string; brand_color: string; vat_rate: number; tax_label?: string; logoUrl?: string | null; address?: string | null; phone?: string | null; email?: string | null; website?: string | null; watermark?: boolean; letterhead?: { header: string | null; footer: string | null } | null };
   client: { name: string; address: string | null; email: string | null } | null;
   lines: { section: string | null; ref_no: string | null; description: string; note: string | null; unit: string; qty: number; unit_price: number; unit_price_usd: number; taxable: boolean }[];
   projection?: Projection | null;
   fxRate?: number;
   envelope?: "technical" | "commercial";
+  /** One-page summary: only the first section and the headline figures. */
+  summary?: boolean;
   /** Tender technical envelope: requirement-by-requirement compliance matrix (PDQS/001 §1.2). */
   compliance?: { clause: string | null; text: string; mandatory: boolean; status: string; response: string | null }[];
 };
@@ -140,7 +142,7 @@ function linesHtml(input: RenderInput) {
     <tr><td>${esc(workspace.tax_label || "Tax")} ${t.vatRate}%</td><td class="num">${fmt(t.vat, cur)}</td></tr><tr class="grand"><td>Total</td><td class="num">${fmt(t.total, cur)}</td></tr></table>`;
 }
 
-function projectionHtml(p: Projection, cur: string) {
+function projectionHtml(p: Projection, cur: string, compact = false) {
   const acct = (n: number | null) => n === null ? "—" : Math.round(n) === 0 ? "–" : n < 0 ? `(${fmt(-n, cur)})` : fmt(n, cur);
   const pc = (n: number | null) => (n === null ? "—" : `${n}%`);
   const x = (n: number | null) => (n === null ? "—" : `${n.toFixed(2)}×`);
@@ -149,6 +151,12 @@ function projectionHtml(p: Projection, cur: string) {
     `<h2>${esc(title)}</h2><table><thead><tr><th>${esc(cur)}</th>${p.years.map((y) => `<th class="num">${y.year}</th>`).join("")}</tr></thead><tbody>${rows.map(([l, f, b]) => `<tr${b ? ' style="font-weight:700"' : ""}><td>${esc(l)}</td>${p.years.map((y) => `<td class="num">${f(y)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const m = p.metrics;
   const fails = p.checks.filter((c) => !c.pass);
+  if (compact) return [
+    `<h2>Key figures</h2><table><tbody>
+      <tr><td>Break-even</td><td class="num">${p.breakEvenMonth ? `Month ${p.breakEvenMonth}` : `Not reached in ${p.horizonYears} years`}</td><td>Peak funding need</td><td class="num">${acct(m.peakFundingNeed)}</td></tr>
+      <tr><td>NPV at ${m.discountRatePct}%</td><td class="num">${acct(m.npv)}</td><td>IRR</td><td class="num">${pc(m.irrPct)}</td></tr></tbody></table>`,
+    table("Headline figures", [["Revenue", (y) => acct(y.revenue)], ["Net profit", (y) => acct(y.netProfit), true], ["Closing cash", (y) => acct(y.cashFlow.closingCash)]]),
+  ].join("\n");
   return [
     `<h2>Key figures</h2><table><tbody>
       <tr><td>Break-even</td><td class="num">${p.breakEvenMonth ? `Month ${p.breakEvenMonth}` : `Not reached in ${p.horizonYears} years`}</td><td>Lowest cash</td><td class="num">${acct(p.lowestCash)}${p.lowestCashMonth ? ` (month ${p.lowestCashMonth})` : ""}</td></tr>
@@ -202,20 +210,22 @@ export function renderDocumentHtml(input: RenderInput) {
     doc.kind === "tender" && !showBoq && input.compliance ? complianceHtml(input.compliance) : "",
     doc.kind === "commercial_proposal" && input.lines.length ? `<h2>Price schedule</h2>` : "",
     isMoney || showBoq ? linesHtml(input) : "",
-    input.projection && (doc.kind === "projection" || doc.kind === "business_plan") ? projectionHtml(input.projection, doc.currency) : "",
+    input.projection && (doc.kind === "projection" || doc.kind === "business_plan") ? projectionHtml(input.projection, doc.currency, input.summary) : "",
     doc.kind === "quote" || doc.kind === "commercial_proposal" ? quoteDetailsHtml(doc) : "",
     isMoney && doc.terms ? `<div class="terms"><strong>Terms</strong><br>${esc(doc.terms).replace(/\n/g, "<br>")}</div>` : "",
     doc.kind === "proposal" || doc.kind === "quote" || doc.kind === "commercial_proposal" ? `<div class="sign"><div>Accepted for ${esc(client?.name ?? "the client")} — name, signature, date</div><div>For ${esc(workspace.name)}</div></div>` : "",
   ].join("\n");
 
   const contact = [workspace.address, workspace.phone, workspace.email, workspace.website].filter(Boolean).join(" · ");
+  const lh = workspace.letterhead?.header ? workspace.letterhead : null;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(doc.title)}</title><style>${css(t, brand)}</style></head><body><div class="wrap">
-  <header class="top"><div>${workspace.logoUrl ? `<span class="logo-chip" style="display:inline-block;background:#fff;padding:6px 10px;border-radius:8px;margin-bottom:8px;line-height:0"><img src="${esc(workspace.logoUrl)}" alt="" style="max-height:40px;max-width:220px"></span><br>` : ""}<div class="co">${esc(workspace.name)}</div>${contact ? `<div class="contact">${esc(contact)}</div>` : ""}</div>
-  <div class="meta"><div class="kind">${esc(kindTitle)}</div>${doc.number ? `<div>${esc(doc.number)}${doc.revision ? ` · Rev ${doc.revision}` : ""}</div>` : doc.revision ? `<div>Rev ${doc.revision}</div>` : ""}<div>${date(doc.issue_date)}</div>${doc.due_date && isMoney ? `<div>${doc.kind === "invoice" ? "Due" : "Valid until"} ${date(doc.due_date)}</div>` : ""}</div></header>
+  ${lh ? `<div class="letterhead" style="margin:-4px 0 14px;line-height:0"><img src="${esc(lh.header!)}" alt="" style="width:100%;height:auto;display:block"></div>
+  <div class="lh-meta" style="display:flex;justify-content:flex-end;margin-bottom:6px;font-size:9.5pt;color:#2B2E3A;text-align:right"><div class="meta" style="text-align:right"><div class="kind">${esc(kindTitle)}</div>${doc.number ? `<div>${esc(doc.number)}${doc.revision ? ` · Rev ${doc.revision}` : ""}</div>` : doc.revision ? `<div>Rev ${doc.revision}</div>` : ""}<div>${date(doc.issue_date)}</div>${doc.due_date && isMoney ? `<div>${doc.kind === "invoice" ? "Due" : "Valid until"} ${date(doc.due_date)}</div>` : ""}</div></div>` : `<header class="top"><div>${workspace.logoUrl ? `<span class="logo-chip" style="display:inline-block;background:#fff;padding:6px 10px;border-radius:8px;margin-bottom:8px;line-height:0"><img src="${esc(workspace.logoUrl)}" alt="" style="max-height:40px;max-width:220px"></span><br>` : ""}<div class="co">${esc(workspace.name)}</div>${contact ? `<div class="contact">${esc(contact)}</div>` : ""}</div>
+  <div class="meta"><div class="kind">${esc(kindTitle)}</div>${doc.number ? `<div>${esc(doc.number)}${doc.revision ? ` · Rev ${doc.revision}` : ""}</div>` : doc.revision ? `<div>Rev ${doc.revision}</div>` : ""}<div>${date(doc.issue_date)}</div>${doc.due_date && isMoney ? `<div>${doc.kind === "invoice" ? "Due" : "Valid until"} ${date(doc.due_date)}</div>` : ""}</div></header>`}
   <h1 class="title">${esc(doc.title)}</h1>
   ${client ? `<div class="for">Prepared for <strong>${esc(client.name)}</strong>${client.address ? ` · ${esc(client.address)}` : ""}</div>` : ""}
   ${body}
-  <footer>${esc(workspace.name)}${contact ? ` · ${esc(contact)}` : ""} · ${esc(kindTitle)}${doc.number ? ` ${esc(doc.number)}` : ""}</footer>
+  ${lh?.footer ? `<div class="letterhead-foot" style="margin-top:28px;line-height:0"><img src="${esc(lh.footer)}" alt="" style="width:100%;height:auto;display:block"></div>` : `<footer>${esc(workspace.name)}${contact ? ` · ${esc(contact)}` : ""} · ${esc(kindTitle)}${doc.number ? ` ${esc(doc.number)}` : ""}</footer>`}
   ${workspace.watermark ? `<div class="made-with" style="margin-top:10px;text-align:center;font-size:8pt;color:#8a93a6">Made with <strong style="color:#011D4D">DEARK AI</strong> · deark.ai</div>` : ""}
   </div></body></html>`;
 }

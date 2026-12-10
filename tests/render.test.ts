@@ -22,6 +22,18 @@ describe("renderDocumentHtml", () => {
     client: { name: "Bayelsa Health Trust", address: null, email: null },
     lines: [{ section: null, ref_no: null, description: "Panel", note: null, unit: "each", qty: 2, unit_price: 100, unit_price_usd: 0, taxable: true }],
   };
+  it("prints the uploaded letterhead instead of the standard header", () => {
+    const doc = { kind: "quote", title: "QT", number: "QT-0001", issue_date: "2026-12-10", due_date: null, currency: "USD", discount_pct: 0, terms: null, template: "modern" as const, content: null };
+    const header = "data:image/png;base64,AAAA", footer = "data:image/png;base64,BBBB";
+    const html = renderDocumentHtml({ ...base, workspace: { ...base.workspace, letterhead: { header, footer } }, doc });
+    expect(html).toContain(`<img src="${header}"`);
+    expect(html).toContain(`<img src="${footer}"`);
+    expect(html).not.toContain('<header class="top">');
+    expect(html).toContain("QT-0001");
+    const plain = renderDocumentHtml({ ...base, doc });
+    expect(plain).toContain('<header class="top">');
+  });
+
   it("prints the revision and delivery terms on a quotation", () => {
     const html = renderDocumentHtml({ ...base, doc: { kind: "quote", title: "Valves", number: "QT-0012", issue_date: "2026-12-10", due_date: null, currency: "USD", discount_pct: 0, terms: null, template: "modern", content: null,
       revision: 2, incoterm: "FOB", delivery_place: "Onne Port", lead_time: "6–8 weeks", warranty: "12 months from delivery" } });

@@ -4,6 +4,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { loadRenderInput } from "@/lib/documents";
 import { findPrices, renderDocumentHtml, sectionsText } from "@/lib/export/render";
 import { htmlToPdf } from "@/lib/export/pdf";
+import { modelWorkbook } from "@/lib/export/model-xlsx";
+import { zipSync, strToU8 } from "fflate";
 
 const fileName = (s: string) => s.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-").slice(0, 80) || "document";
 
@@ -46,6 +48,38 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     for (const c of ["E", "F", "G", "H"]) ws.getColumn(c).numFmt = "#,##0.00";
     const buf = await wb.xlsx.writeBuffer();
     return new NextResponse(buf as ArrayBuffer, { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${name}-BOQ.xlsx"` } });
+  }
+
+  // The financial model as Excel (a projection, or the projection linked to a business plan).
+  const modelFor = async () => {
+    const projectionId = input.doc.kind === "projection" ? id : (input.doc as { brief?: { projectionId?: string } }).brief?.projectionId;
+    if (!projectionId || !input.projection) return null;
+    const { data: fm } = await supabase.from("financial_models").select("assumptions").eq("document_id", projectionId).maybeSingle();
+    return modelWorkbook(input.projection, (fm?.assumptions ?? {}) as Record<string, unknown>, { title: input.doc.title, company: input.workspace.name, currency: input.doc.currency });
+  };
+  const xlsxType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  if (format === "xlsx") {
+    const book = await modelFor();
+    if (!book) return new NextResponse("There is no financial model to export. Link a projection to this plan first.", { status: 404 });
+    return new NextResponse(new Uint8Array(book), { headers: { "Content-Type": xlsxType, "Content-Disposition": `attachment; filename="${name}-model.xlsx"` } });
+  }
+
+  // A business plan package: the plan, its financial model in Excel, and a one-page summary.
+  if (format === "package" && input.doc.kind === "business_plan") {
+    const sections = (input.doc.content?.sections ?? []) as { id?: string }[];
+    const summarySection = sections.find((x) => x.id === "summary") ?? sections[0];
+    const summaryInput = { ...input, summary: true, doc: { ...input.doc, title: `${input.doc.title} — executive summary`, content: { sections: summarySection ? [summarySection] : [] } } } as typeof input;
+    const planHtml = renderDocumentHtml(input), summaryHtml = renderDocumentHtml(summaryInput);
+    const [planPdf, summaryPdf, book] = await Promise.all([
+      htmlToPdf(planHtml).catch(() => null), htmlToPdf(summaryHtml).catch(() => null), modelFor(),
+    ]);
+    const files: Record<string, Uint8Array> = {
+      [planPdf ? `${name}.pdf` : `${name}.html`]: planPdf ? new Uint8Array(planPdf) : strToU8(planHtml),
+      [summaryPdf ? `${name}-summary.pdf` : `${name}-summary.html`]: summaryPdf ? new Uint8Array(summaryPdf) : strToU8(summaryHtml),
+    };
+    if (book) files[`${name}-financial-model.xlsx`] = new Uint8Array(book);
+    const zip = zipSync(files, { level: 6 });
+    return new NextResponse(zip as unknown as BodyInit, { headers: { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${name}-package.zip"` } });
   }
 
   // Envelope guard: never export a technical envelope that contains prices.

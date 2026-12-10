@@ -35,3 +35,36 @@ export async function removeLogo() {
   if (ws.logo_path.startsWith(`${ws.id}/brand/`)) await supabase.storage.from("files").remove([ws.logo_path]);
   revalidatePath("/", "layout");
 }
+
+const LETTERHEAD_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+const MAX_LETTERHEAD_BYTES = 2 * 1024 * 1024;
+
+/** Upload a letterhead header or footer image. Owner only. */
+export async function uploadLetterhead(_: LogoState, form: FormData): Promise<LogoState> {
+  const { supabase, ws, role } = await requireWorkspace();
+  if (role !== "owner") return { error: "Only the workspace owner can change the letterhead." };
+  const part = form.get("part") === "footer" ? "footer" : "header";
+  const file = form.get("image");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose an image first." };
+  const ext = LETTERHEAD_TYPES[file.type];
+  if (!ext) return { error: "Use a PNG, JPG or WebP image of your letterhead." };
+  if (file.size > MAX_LETTERHEAD_BYTES) return { error: "That image is over 2 MB. Export it at about 2000 pixels wide." };
+  const path = `${ws.id}/brand/letterhead-${part}-${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from("files").upload(path, file, { contentType: file.type, upsert: false });
+  if (error) return { error: "Upload failed. Please try again." };
+  const column = part === "footer" ? "letterhead_footer_path" : "letterhead_path";
+  const old = part === "footer" ? ws.letterhead_footer_path : ws.letterhead_path;
+  await supabase.from("workspaces").update({ [column]: path }).eq("id", ws.id);
+  if (old && old.startsWith(`${ws.id}/brand/`)) await supabase.storage.from("files").remove([old]);
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function removeLetterhead(part: "header" | "footer") {
+  const { supabase, ws, role } = await requireWorkspace();
+  const old = part === "footer" ? ws.letterhead_footer_path : ws.letterhead_path;
+  if (role !== "owner" || !old) return;
+  await supabase.from("workspaces").update({ [part === "footer" ? "letterhead_footer_path" : "letterhead_path"]: null }).eq("id", ws.id);
+  if (old.startsWith(`${ws.id}/brand/`)) await supabase.storage.from("files").remove([old]);
+  revalidatePath("/", "layout");
+}

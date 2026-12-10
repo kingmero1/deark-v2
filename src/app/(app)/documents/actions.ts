@@ -304,6 +304,7 @@ export async function setDocumentFields(docId: string, form: FormData) {
   if (title) patch.title = title;
   if (form.has("client_id")) patch.client_id = str(form.get("client_id")) || null;
   if (form.has("logo_choice")) patch.show_logo = form.get("show_logo") === "on";
+  if (form.has("letterhead_choice")) patch.use_letterhead = form.get("use_letterhead") === "on";
   await supabase.from("documents").update(patch).eq("id", docId).eq("workspace_id", ws.id);
   revalidatePath(`/documents/${docId}`);
 }

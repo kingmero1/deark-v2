@@ -122,6 +122,13 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                 ) : (
                   <p className="hint">No company logo yet. <a href="/settings" className="font-semibold text-brand">Add one in Settings</a></p>
                 )}
+                {ws.letterhead_path && (
+                  <label className="flex min-h-11 items-center gap-3 text-[15px] font-semibold">
+                    <input type="hidden" name="letterhead_choice" value="1" />
+                    <input type="checkbox" name="use_letterhead" defaultChecked={doc.use_letterhead !== false} className="size-5 accent-brand" />
+                    Print on our letterhead
+                  </label>
+                )}
                 {doc.kind !== "projection" && (
                   <label className="label">Client
                     <select name="client_id" defaultValue={client?.id ?? ""} className="input"><option value="">— None —</option>{(clients ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
@@ -142,6 +149,8 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                   <a className="btn-soft btn-sm" href={`/documents/${id}/export?format=pdf`}>PDF</a>
                   <a className="btn-secondary btn-sm" href={`/documents/${id}/export?format=doc`}>Word</a>
                   <a className="btn-secondary btn-sm" href={`/documents/${id}/export?format=html`} target="_blank" rel="noreferrer">Preview</a>
+                  {(doc.kind === "projection" || (doc.kind === "business_plan" && doc.brief?.projectionId)) && <a className="btn-secondary btn-sm" href={`/documents/${id}/export?format=xlsx`}>Excel model</a>}
+                  {doc.kind === "business_plan" && !generating && <a className="btn-soft btn-sm" href={`/documents/${id}/export?format=package`} title="The plan, its financial model in Excel and a one-page summary">Full package (ZIP)</a>}
                 </>
               )}
               {doc.kind !== "tender" && !generating && (
