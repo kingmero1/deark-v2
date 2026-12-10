@@ -41,3 +41,20 @@ describe("billing helpers", () => {
     expect(planById("enterprise").monthly).toBe(99);
   });
 });
+
+describe("charging in naira while USD isn't enabled", () => {
+  it("converts USD prices at the set rate and back", async () => {
+    process.env.PAYSTACK_CURRENCY = "NGN"; process.env.PAYSTACK_USD_RATE = "1550"; process.env.PAYSTACK_SECRET_KEY = "sk_test_x";
+    const ps = await import("../src/lib/billing/paystack");
+    expect(ps.chargeAmount(4900)).toBe(7_595_000);          // $49 → ₦75,950 in kobo
+    expect(ps.toUsdCents(7_595_000, "NGN")).toBe(4900);
+    expect(ps.chargeLabel(4900)).toMatch(/75,950/);
+    expect(ps.paystackEnabled()).toBe(true);
+    process.env.PAYSTACK_USD_RATE = "";
+    expect(ps.paystackEnabled()).toBe(false);                // no rate → payments stay off
+    process.env.PAYSTACK_CURRENCY = "USD";
+    expect(ps.chargeAmount(4900)).toBe(4900);
+    expect(ps.chargeLabel(4900)).toBeNull();
+    delete process.env.PAYSTACK_CURRENCY; delete process.env.PAYSTACK_USD_RATE; delete process.env.PAYSTACK_SECRET_KEY;
+  });
+});

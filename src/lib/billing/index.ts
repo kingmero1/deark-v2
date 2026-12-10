@@ -22,7 +22,8 @@ import type { Interval, PaidPlan, Transaction } from "./paystack";
 
 export const TRIAL = { noCardDays: 7, noCardCredits: 25, cardDays: 30 } as const;
 const DAY = 86_400_000;
-const CARD_CHECK_CENTS = () => Number(process.env.PAYSTACK_CARD_CHECK_CENTS || 100);
+/** The small card check during a trial, in the charge currency's smallest unit ($1, or ₦100 when charging in naira). */
+const CARD_CHECK_MINOR = () => Number(process.env.PAYSTACK_CARD_CHECK_CENTS || (ps.CURRENCY() === "USD" ? 100 : 10000));
 const GRACE_DAYS = 7;
 
 type Db = SupabaseClient;
@@ -84,10 +85,11 @@ export async function startCheckout(db: Db, args: { ws: Ws; email: string; userI
   const kind = cardTrial ? "card_check" : "subscription";
   const reference = `dk_${cardTrial ? "card" : "sub"}_${ws.id.slice(0, 8)}_${randomBytes(6).toString("hex")}`;
   const metadata = { workspace_id: ws.id, user_id: args.userId, purpose: kind, plan, interval };
-  const amount = cardTrial ? CARD_CHECK_CENTS() : ps.priceCents(plan, interval);
+  const usdCents = cardTrial ? ps.toUsdCents(CARD_CHECK_MINOR()) : ps.priceCents(plan, interval);
+  const amount = cardTrial ? CARD_CHECK_MINOR() : ps.chargeAmount(usdCents);
 
   await db.from("payments").insert({
-    workspace_id: ws.id, workspace_name: ws.name ?? null, reference, kind, plan, interval, amount_cents: amount,
+    workspace_id: ws.id, workspace_name: ws.name ?? null, reference, kind, plan, interval, amount_cents: usdCents,
     currency: ps.CURRENCY(), status: "pending",
   });
   const init = await ps.initializeTransaction({
@@ -130,7 +132,8 @@ export async function applyCharge(db: Db, tx: Transaction): Promise<{ workspaceI
 
   await db.from("payments").upsert({
     workspace_id: workspaceId, workspace_name: ws.name, reference: tx.reference, kind, plan: plan ?? null, interval: interval ?? null,
-    amount_cents: tx.amount, currency: tx.currency, status: "success", paystack_id: String(tx.id), paid_at: new Date(paidAt).toISOString(),
+    amount_cents: ps.toUsdCents(tx.amount, tx.currency), currency: tx.currency, status: "success", paystack_id: String(tx.id), paid_at: new Date(paidAt).toISOString(),
+    note: tx.currency.toUpperCase() === "USD" ? null : `Charged ${tx.currency} ${(tx.amount / 100).toLocaleString("en")}`,
   }, { onConflict: "reference" });
 
   if (!plan || !interval) return { workspaceId, outcome: "payment recorded; plan unknown" };
@@ -162,7 +165,7 @@ async function applyCardCheck(db: Db, ws: Ws, tx: Transaction, plan: PaidPlan, i
     await ps.refund(tx.reference, undefined, why).catch((e) => console.error("[billing] card-check refund", e));
     await db.from("payments").insert({
       workspace_id: ws.id, workspace_name: ws.name ?? null, reference: `${tx.reference}_refund`, kind: "refund",
-      amount_cents: -tx.amount, currency: tx.currency, status: "refunded", note: why,
+      amount_cents: -ps.toUsdCents(tx.amount, tx.currency), currency: tx.currency, status: "refunded", note: why,
     }).then(() => undefined, () => undefined);
   };
   const auth = tx.authorization;
@@ -194,7 +197,7 @@ async function endOldPlan(db: Db, ws: Ws, sub: Sub, now: number) {
   const start = Date.parse(last.paid_at), end = Date.parse(sub.current_period_end);
   const unused = Math.floor(last.amount_cents * Math.max(0, Math.min(1, (end - now) / Math.max(1, end - start))));
   if (unused < 100) return;
-  await ps.refund(last.reference, unused, "Unused part of previous plan");
+  await ps.refund(last.reference, ps.chargeAmount(unused), "Unused part of previous plan");
   await db.from("payments").insert({
     workspace_id: ws.id, workspace_name: ws.name ?? null, reference: `${last.reference}_switch`, kind: "refund",
     plan: sub.plan, interval: sub.interval, amount_cents: -unused, currency: last.currency, status: "refunded", note: "Plan switch: unused part refunded",

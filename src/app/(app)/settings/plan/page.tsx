@@ -4,7 +4,7 @@ import { creditStatus } from "@/lib/credits";
 import { CREDIT_NOTE, KIND_LABEL, planById, planFor, type DocKind } from "@/lib/plans";
 import { PricingCards } from "@/components/pricing-cards";
 import { ConfirmSubmit } from "@/components/confirm-submit";
-import { paystackEnabled, priceCents } from "@/lib/billing/paystack";
+import { chargeLabel, CURRENCY, PAID_PLANS as PAID, paystackEnabled, priceCents } from "@/lib/billing/paystack";
 import { TRIAL } from "@/lib/billing";
 import { cancel, changeCard, resume } from "./actions";
 
@@ -86,7 +86,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       ) : cardTrial && sub ? (
         <div role="status" className="rounded-2xl border border-[#b3d1fb] bg-brand-soft p-5 text-brand-ink">
           <strong>Free Enterprise trial until {fmtDate(ws.trial_ends_at!)}.</strong>{" "}
-          Then {planLabel(sub.plan, sub.interval)} starts at {money(priceCents(sub.plan, sub.interval))}. We&apos;ll email you 3 days before. Cancel any time before then and you won&apos;t be charged.
+          Then {planLabel(sub.plan, sub.interval)} starts at {money(priceCents(sub.plan, sub.interval))}{chargeLabel(priceCents(sub.plan, sub.interval)) ? ` (${chargeLabel(priceCents(sub.plan, sub.interval))})` : ""}. We&apos;ll email you 3 days before. Cancel any time before then and you won&apos;t be charged.
         </div>
       ) : trialEnded ? (
         <div role="status" className="rounded-2xl border border-[#f5d48a] bg-warn-soft p-5 text-warn">
@@ -115,7 +115,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <section className="card flex flex-wrap items-start justify-between gap-5 p-6" aria-label="Billing">
           <div className="flex flex-col gap-1">
             <div className="text-sm text-muted">Billing</div>
-            <div className="text-lg font-bold">{planLabel(sub.plan, sub.interval)} · {money(priceCents(sub.plan, sub.interval))}{sub.interval === "annually" ? " a year" : " a month"}</div>
+            <div className="text-lg font-bold">{planLabel(sub.plan, sub.interval)} · {money(priceCents(sub.plan, sub.interval))}{chargeLabel(priceCents(sub.plan, sub.interval)) ? ` (${chargeLabel(priceCents(sub.plan, sub.interval))})` : ""}{sub.interval === "annually" ? " a year" : " a month"}</div>
             <div className="text-[15px] text-muted">
               {sub.cancel_at_period_end
                 ? <>Cancelled — {sub.status === "trialing" ? "trial" : "plan"} ends {sub.current_period_end ? fmtDate(sub.current_period_end) : "at the end of this period"}, then Free.</>
@@ -137,10 +137,11 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       {owner && online
         ? <PricingCards current={ws.plan_source === "paid" || cardTrial ? (cardTrial ? sub!.plan : current.id) : undefined} currentInterval={ws.plan_source === "paid" || cardTrial ? sub?.interval : undefined} mode="checkout"
             currentLabel={cardTrial ? "Starts after your trial" : undefined}
+            charged={CURRENCY() === "USD" ? undefined : Object.fromEntries(PAID.flatMap((pl) => (["monthly", "annually"] as const).map((i) => [`${pl}:${i}`, chargeLabel(priceCents(pl, i)) ?? ""])))}
             startsOn={noCardTrial || cardTrial ? new Date(cardTrial ? Date.parse(ws.trial_ends_at!) : Date.parse(ws.created_at) + TRIAL.cardDays * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : undefined} />
         : <PricingCards current={current.id} mode="contact" />}
       <p className="text-center text-sm text-muted">
-        {!owner ? "Only the workspace owner can change the plan." : !online ? "Online payments are being switched on. Until then, contact support@deark.ai to upgrade." : "Prices in USD. Card payments are handled securely by Paystack."}{" "}
+        {!owner ? "Only the workspace owner can change the plan." : !online ? "Online payments are being switched on. Until then, contact support@deark.ai to upgrade." : CURRENCY() === "USD" ? "Prices in USD. Card payments are handled securely by Paystack." : `Prices in USD, paid in ${CURRENCY() === "NGN" ? "naira" : CURRENCY()} through Paystack at ${chargeLabel(100)} per $1. Card payments are handled securely by Paystack.`}{" "}
         <Link href="/cancellation" target="_blank" className="font-semibold text-brand hover:underline">Cancellation and refunds</Link>
       </p>
 

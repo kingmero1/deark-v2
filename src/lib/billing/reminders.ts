@@ -2,15 +2,15 @@ import "server-only";
 import { Resend } from "resend";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { PLANS } from "@/lib/plans";
-import { priceCents } from "./paystack";
+import { chargeLabel, priceCents } from "./paystack";
 import type { Sub } from "./index";
 
 const DAY = 86_400_000;
 const esc = (s: string) => s.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!);
 
 /** The reminder sent 3 days before a card trial turns into a paid plan. */
-export function reminderEmail(a: { name: string; workspace: string; plan: string; interval: string; amount: number; date: string; appUrl: string }) {
-  const price = `$${(a.amount / 100).toFixed(2)}${a.interval === "annually" ? " a year" : " a month"}`;
+export function reminderEmail(a: { name: string; workspace: string; plan: string; interval: string; amount: number; date: string; appUrl: string; charged?: string | null }) {
+  const price = `$${(a.amount / 100).toFixed(2)}${a.charged ? ` (${a.charged})` : ""}${a.interval === "annually" ? " a year" : " a month"}`;
   const link = `${a.appUrl}/settings/plan`;
   const subject = `Your DEARK AI trial ends on ${a.date}`;
   const text = `Hi ${a.name},
@@ -54,7 +54,7 @@ export async function sendTrialReminders(now = Date.now()) {
     const mail = reminderEmail({
       name: (owner.user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] || "there",
       workspace: ws.name, plan: PLANS.find((p) => p.id === sub.plan)?.name ?? sub.plan, interval: sub.interval,
-      amount: priceCents(sub.plan, sub.interval),
+      amount: priceCents(sub.plan, sub.interval), charged: chargeLabel(priceCents(sub.plan, sub.interval)),
       date: new Date(sub.current_period_end!).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
       appUrl,
     });

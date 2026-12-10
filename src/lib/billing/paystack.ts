@@ -9,8 +9,21 @@ export type Interval = "monthly" | "annually";
 export const PAID_PLANS = PLANS.filter((p) => p.monthly > 0).map((p) => p.id) as Exclude<PlanId, "free">[];
 export type PaidPlan = (typeof PAID_PLANS)[number];
 
-export const paystackEnabled = () => Boolean(process.env.PAYSTACK_SECRET_KEY);
-export const CURRENCY = () => process.env.PAYSTACK_CURRENCY || "USD";
+export const paystackEnabled = () => Boolean(process.env.PAYSTACK_SECRET_KEY) && (CURRENCY() === "USD" || usdRate() > 0);
+/** Currency Paystack charges in. Prices are always set in USD; with another currency (e.g. NGN while USD
+ *  isn't enabled on the Paystack account) the USD price is converted at PAYSTACK_USD_RATE (units per $1). */
+export const CURRENCY = () => (process.env.PAYSTACK_CURRENCY || "USD").toUpperCase();
+export const usdRate = () => (CURRENCY() === "USD" ? 1 : Number(process.env.PAYSTACK_USD_RATE || 0));
+/** USD cents → the amount Paystack charges, in its smallest unit (kobo for NGN), rounded to whole units. */
+export const chargeAmount = (usdCents: number) => (CURRENCY() === "USD" ? Math.round(usdCents) : Math.round((usdCents / 100) * usdRate()) * 100);
+/** An amount Paystack charged (smallest unit) → USD cents, for receipts and reports. */
+export const toUsdCents = (minor: number, currency = CURRENCY()) => (currency.toUpperCase() === "USD" ? minor : Math.round(minor / (usdRate() || 1)));
+/** "₦75,950" for showing what a USD price is charged as. Null when charging in USD. */
+export function chargeLabel(usdCents: number) {
+  if (CURRENCY() === "USD") return null;
+  try { return new Intl.NumberFormat("en", { style: "currency", currency: CURRENCY(), maximumFractionDigits: 0 }).format(chargeAmount(usdCents) / 100); }
+  catch { return `${CURRENCY()} ${(chargeAmount(usdCents) / 100).toLocaleString("en")}`; }
+}
 
 export class PaystackError extends Error {}
 
@@ -54,7 +67,7 @@ let planCache: Map<string, string> | null = null;
  */
 export async function planCode(plan: PaidPlan, interval: Interval): Promise<string> {
   const name = planName(plan, interval);
-  const amount = priceCents(plan, interval);
+  const amount = chargeAmount(priceCents(plan, interval));
   const key = `${name}|${amount}|${CURRENCY()}`;
   if (!planCache) {
     const list = await call<PaystackPlan[]>("GET", "/plan?perPage=100");

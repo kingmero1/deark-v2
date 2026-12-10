@@ -17,11 +17,13 @@ type Props = {
   currentInterval?: "monthly" | "annually";
   /** Text on the current plan's card (default "Your current plan"). */
   currentLabel?: string;
+  /** In-app, when Paystack charges in another currency: what each plan is charged, keyed "plan:monthly"/"plan:annually". */
+  charged?: Record<string, string>;
 };
 
 const check = "M20 6 9 17l-5-5";
 
-export function PricingCards({ current, freeHref = "/login?mode=signup", mode = "signup", startsOn, currentInterval, currentLabel }: Props) {
+export function PricingCards({ current, freeHref = "/login?mode=signup", mode = "signup", startsOn, currentInterval, currentLabel, charged }: Props) {
   const [annual, setAnnual] = useState(false);
   return (
     <div className="flex flex-col gap-6">
@@ -51,6 +53,9 @@ export function PricingCards({ current, freeHref = "/login?mode=signup", mode = 
                 <p className="mt-1 min-h-5 text-sm text-muted">
                   {p.monthly ? (annual ? `$${p.annual} billed yearly` : `or $${p.annual} a year`) : "No card needed"}
                 </p>
+                {p.monthly > 0 && charged?.[`${p.id}:${annual ? "annually" : "monthly"}`] && (
+                  <p className="text-sm font-semibold text-ink-2">Charged {charged[`${p.id}:${annual ? "annually" : "monthly"}`]}{annual ? " a year" : " a month"}</p>
+                )}
               </div>
               {isCurrent ? (
                 <span className="btn border border-line bg-canvas text-ink-2">{currentLabel ?? "Your current plan"}</span>
