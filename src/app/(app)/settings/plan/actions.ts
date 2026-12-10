@@ -25,7 +25,9 @@ export async function checkout(form: FormData) {
     url = await startCheckout(supabaseAdmin(), { ws, email: user.email!, userId: user.id, plan, interval, appUrl: await appUrl() });
   } catch (e) {
     console.error("[checkout]", e);
-    redirect(`/settings/plan?error=${e instanceof PaystackError ? "paystack" : "unknown"}`);
+    // Show Paystack's own reason (e.g. "Currency not supported by merchant") so it can be fixed in Paystack.
+    const reason = e instanceof PaystackError ? e.message.slice(0, 200) : "";
+    redirect(`/settings/plan?error=${e instanceof PaystackError ? "paystack" : "unknown"}${reason ? `&reason=${encodeURIComponent(reason)}` : ""}`);
   }
   redirect(url);
 }

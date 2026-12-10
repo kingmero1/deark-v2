@@ -36,8 +36,8 @@ const ERROR: Record<string, string> = {
   card: "We couldn't open the card page. Please try again.",
 };
 
-export default async function PlanPage({ searchParams }: { searchParams: Promise<{ need?: string; done?: string; error?: string }> }) {
-  const { need, done, error } = await searchParams;
+export default async function PlanPage({ searchParams }: { searchParams: Promise<{ need?: string; done?: string; error?: string; reason?: string }> }) {
+  const { need, done, error, reason } = await searchParams;
   const { supabase, ws, role } = await requireWorkspace();
   const [credits, { data: statusRows }, { data: payments }] = await Promise.all([
     creditStatus(supabase, ws),
@@ -64,7 +64,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
       </header>
 
       {doneMsg && <div role="status" className={`rounded-2xl border p-5 ${doneMsg[0] === "ok" ? "border-[#a7e3c4] bg-money-soft text-money-ink" : "border-[#f5d48a] bg-warn-soft text-warn"}`}>{doneMsg[1]}</div>}
-      {error && ERROR[error] && <div role="alert" className="rounded-2xl border border-[#f3b4b4] bg-bad-soft p-5 text-bad">{ERROR[error]}</div>}
+      {error && ERROR[error] && <div role="alert" className="rounded-2xl border border-[#f3b4b4] bg-bad-soft p-5 text-bad">{ERROR[error]}{reason && <span className="mt-1 block text-sm">Paystack said: “{reason}”</span>}</div>}
       {need === "research" && (
         <div role="status" className="rounded-2xl border border-[#f5d48a] bg-warn-soft p-5 text-warn">
           <strong>Research briefs are on the Plus plan and above.</strong> Upgrade to research clients, markets and tenders with sources.
