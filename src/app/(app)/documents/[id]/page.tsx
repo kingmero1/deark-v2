@@ -5,6 +5,7 @@ import { DOC_KIND_LABEL, money, compactMoney, shortDate } from "@/lib/format";
 import { StatusPill } from "@/components/status";
 import { ContentEditor, type Section } from "@/components/content-editor";
 import { LinesEditor } from "@/components/lines-editor";
+import { NoahEditBar } from "@/components/noah-edit-bar";
 import { DEFAULT_COST_SETTINGS } from "@/lib/calc/costing";
 import { DraftProgress } from "@/components/draft-progress";
 import { SendPanel } from "@/components/send-panel";
@@ -82,6 +83,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-5">
+          {editable && !generating && ["proposal", "business_plan", "pitch_deck", "company_profile", "commercial_proposal", "quote", "invoice"].includes(doc.kind) && <NoahEditBar docId={id} kind={doc.kind} />}
           {(doc.kind === "proposal" || doc.kind === "business_plan" || doc.kind === "pitch_deck" || doc.kind === "company_profile" || doc.kind === "commercial_proposal") && !(generating && sections.length === 0) && (
             <ContentEditor key={`${doc.updated_at}`} docId={id} initial={sections} readOnly={!editable || generating} serif={doc.kind !== "pitch_deck"} factNames={factNames} />
           )}
@@ -89,7 +91,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
 
           {doc.kind === "commercial_proposal" && <h2 className="mt-2 font-display text-xl font-bold">Price schedule</h2>}
           {priced && (
-            <LinesEditor docId={id} mode="quote" initial={(lines ?? []).map(toRow)} catalog={(catalog ?? []).map((c) => ({ ...c, price: Number(c.price) }))}
+            <LinesEditor key={`${doc.updated_at}`} docId={id} mode="quote" initial={(lines ?? []).map(toRow)} catalog={(catalog ?? []).map((c) => ({ ...c, price: Number(c.price) }))}
               vatRate={Number(ws.vat_rate)} taxLabel={ws.tax_label} currency={doc.currency} discountPct={Number(doc.discount_pct)} terms={doc.terms} dueDate={doc.due_date} readOnly={!editable}
               extras={doc.kind === "quote" || doc.kind === "commercial_proposal" ? { incoterm: doc.incoterm ?? null, delivery_place: doc.delivery_place ?? null, lead_time: doc.lead_time ?? null, warranty: doc.warranty ?? null } : undefined}
               costing={costing} />
@@ -285,7 +287,8 @@ async function TenderView({ docId, wsId, tab, editable, sections, factNames, lin
               </form>
             )}
           </section>
-          {(sections.length > 0 || generating) && <ContentEditor key={`${sections.length}-${generating}`} docId={docId} initial={sections} readOnly={!editable || generating} factNames={factNames} />}
+          {editable && !generating && sections.length > 0 && <NoahEditBar docId={docId} kind="tender" />}
+          {(sections.length > 0 || generating) && <ContentEditor key={`${sections.length}-${generating}-${JSON.stringify(sections).length}`} docId={docId} initial={sections} readOnly={!editable || generating} factNames={factNames} />}
         </>
       ) : (
         <>

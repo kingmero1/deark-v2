@@ -82,3 +82,6 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   label:has(> input[type="checkbox"]:not(:disabled)), label:has(> input[type="radio"]:not(:disabled)) { cursor: pointer; }
   button:disabled, select:disabled, input:disabled { cursor: not-allowed; }
 }
+
+/* Sections Noah just changed */
+.noah-changed { border-radius: 16px; box-shadow: 0 0 0 3px rgba(1, 113, 254, 0.35); background: rgba(232, 241, 255, 0.55); transition: box-shadow .6s, background .6s; }

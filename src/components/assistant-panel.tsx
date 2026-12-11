@@ -3,18 +3,19 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { chatAssistant, startResearchFromAsk, type ChatResult } from "@/app/(app)/assistant-actions";
+import { keepEdit, undoEdit } from "@/app/(app)/documents/noah-actions";
 import { startRecording } from "./voice";
 
 type Msg =
   | { role: "user"; text: string }
-  | { role: "assistant"; text: string; links?: { label: string; href: string }[]; plan?: Extract<ChatResult, { reply: string }>["plan"] }
+  | { role: "assistant"; text: string; links?: { label: string; href: string }[]; plan?: Extract<ChatResult, { reply: string }>["plan"]; edit?: Extract<ChatResult, { reply: string }>["edit"] & { state?: "kept" | "undone" | "undoing" } }
   | { role: "note"; text: string };
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 /** What the user is looking at, in words, plus a few starter questions for that page. */
 function pageInfo(path: string): { label: string; starters: string[] } {
-  if (/^\/documents\//.test(path) && UUID.test(path)) return { label: "this document", starters: ["What's missing before I can send this?", "Why is the quality score what it is?", "Summarise this document in 3 lines", "Which sections are weakest?"] };
+  if (/^\/documents\//.test(path) && UUID.test(path)) return { label: "this document", starters: ["Make the executive summary shorter", "What's missing before I can send this?", "Add a section on our safety record", "Which sections are weakest?"] };
   if (/^\/clients\//.test(path)) return { label: "this client", starters: ["Where do we stand with this client?", "What should I do next with them?", "Draft a follow-up email to them"] };
   if (/^\/research\//.test(path) && UUID.test(path)) return { label: "this research", starters: ["What are the 3 key takeaways?", "Who should I contact first?", "Turn this into a proposal"] };
   if (path.startsWith("/documents") || path.startsWith("/tenders")) return { label: "your documents", starters: ["Which proposals are waiting on clients?", "What did I send this week?", "Which documents still have gaps?"] };
@@ -64,7 +65,12 @@ export function AssistantPanel() {
     const history = next.filter((m): m is Extract<Msg, { role: "user" | "assistant" }> => m.role !== "note").map((m) => ({ role: m.role, text: m.text }));
     try {
       const r = await chatAssistant(history, path);
-      setMsgs((m) => [...m, "error" in r ? { role: "assistant", text: r.error } : { role: "assistant", text: r.reply, links: r.links, plan: r.plan }]);
+      setMsgs((m) => [...m, "error" in r ? { role: "assistant", text: r.error } : { role: "assistant", text: r.reply, links: r.links, plan: r.plan, edit: r.edit }]);
+      if (!("error" in r) && r.edit?.changes.length) {
+        router.refresh();
+        const ids = r.edit.sectionIds;
+        setTimeout(() => ids.forEach((id, k) => { const el = document.getElementById(`sec-${id}`); el?.classList.add("noah-changed"); if (k === 0) el?.scrollIntoView({ behavior: "smooth", block: "start" }); }), 500);
+      }
     } catch {
       setMsgs((m) => [...m, { role: "assistant", text: "Something went wrong. Please try again." }]);
     } finally { setBusy(false); }
@@ -134,6 +140,25 @@ export function AssistantPanel() {
               ) : (
                 <div key={i} className="max-w-[92%] self-start rounded-2xl rounded-bl-md bg-canvas px-3.5 py-2.5 text-[15px] leading-relaxed text-ink">
                   <Rich text={m.text} />
+                  {m.edit && m.edit.changes.length > 0 && (
+                    <div className="mt-2 rounded-xl border border-line bg-white p-3">
+                      <ul className="mb-2 flex flex-col gap-1 text-[14px] text-ink-2">{m.edit.changes.map((c) => <li key={c} className="flex gap-2"><span aria-hidden="true" className="text-money">✓</span>{c}</li>)}</ul>
+                      {m.edit.state === "kept" ? <p className="text-sm font-semibold text-money-ink">Kept.</p>
+                        : m.edit.state === "undone" ? <p className="text-sm font-semibold text-muted">Undone — back as it was.</p>
+                        : m.edit.editId && (
+                          <div className="flex gap-2">
+                            <button type="button" className="btn-primary btn-sm" onClick={async () => { await keepEdit(m.edit!.editId!); document.querySelectorAll(".noah-changed").forEach((el) => el.classList.remove("noah-changed")); setMsgs((all) => all.map((x, j) => (j === i && x.role === "assistant" && x.edit ? { ...x, edit: { ...x.edit, state: "kept" } } : x))); }}>Keep</button>
+                            <button type="button" className="btn-secondary btn-sm" disabled={m.edit.state === "undoing"} onClick={async () => {
+                              setMsgs((all) => all.map((x, j) => (j === i && x.role === "assistant" && x.edit ? { ...x, edit: { ...x.edit, state: "undoing" } } : x)));
+                              const r = await undoEdit(m.edit!.editId!);
+                              document.querySelectorAll(".noah-changed").forEach((el) => el.classList.remove("noah-changed"));
+                              setMsgs((all) => all.map((x, j) => (j === i && x.role === "assistant" && x.edit ? (r.ok ? { ...x, edit: { ...x.edit, state: "undone" } } : { ...x, text: `${x.text}\n\n${r.error}`, edit: { ...x.edit, state: undefined } }) : x)));
+                              if (r.ok) router.refresh();
+                            }}>{m.edit.state === "undoing" ? "Undoing…" : "Undo"}</button>
+                          </div>
+                        )}
+                    </div>
+                  )}
                   {m.plan && (
                     <div className="mt-2 rounded-xl border border-line bg-white p-3">
                       {m.plan.steps.length > 0 && <ol className="mb-2 list-decimal pl-5 text-[14px] text-muted">{m.plan.steps.map((s, j) => <li key={j}>{s}</li>)}</ol>}
