@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useFormStatus } from "react-dom";
 import { PLANS, type PlanId } from "@/lib/plans";
 import { checkout } from "@/app/(app)/settings/plan/actions";
 
@@ -24,6 +25,7 @@ type Props = {
 const check = "M20 6 9 17l-5-5";
 
 export function PricingCards({ current, freeHref = "/login?mode=signup", mode = "signup", startsOn, currentInterval, currentLabel, charged }: Props) {
+  const [busy, setBusy] = useState<string | null>(null);
   const [annual, setAnnual] = useState(false);
   return (
     <div className="flex flex-col gap-6">
@@ -65,7 +67,8 @@ export function PricingCards({ current, freeHref = "/login?mode=signup", mode = 
                 <form action={checkout} className="flex flex-col gap-1.5">
                   <input type="hidden" name="plan" value={p.id} />
                   <input type="hidden" name="interval" value={annual ? "annually" : "monthly"} />
-                  <button className={`${p.highlight ? "btn-primary" : "btn-soft"} w-full whitespace-nowrap px-3`}>{current === p.id ? `Switch to ${annual ? "yearly" : "monthly"}` : current ? `Switch to ${p.name}` : `Choose ${p.name}`}</button>
+                  <CheckoutButton primary={!!p.highlight} locked={busy !== null && busy !== p.id} onPending={(on) => setBusy((b) => (on ? p.id : b === p.id ? null : b))}
+                    label={current === p.id ? `Switch to ${annual ? "yearly" : "monthly"}` : current ? `Switch to ${p.name}` : `Choose ${p.name}`} />
                   {startsOn && <span className="text-center text-xs text-muted">Free until {startsOn}</span>}
                 </form>
               ) : mode === "signup" ? (
@@ -86,5 +89,22 @@ export function PricingCards({ current, freeHref = "/login?mode=signup", mode = 
         })}
       </div>
     </div>
+  );
+}
+
+/** Checkout button that shows it was pressed: a spinner and "Opening Paystack…", and no second click. */
+function CheckoutButton({ label, primary, locked, onPending }: { label: string; primary: boolean; locked: boolean; onPending: (on: boolean) => void }) {
+  const { pending } = useFormStatus();
+  useEffect(() => { onPending(pending); }, [pending, onPending]);
+  return (
+    <button disabled={pending || locked} aria-busy={pending}
+      className={`${primary ? "btn-primary" : "btn-soft"} w-full whitespace-nowrap px-3 transition active:scale-[0.97] disabled:cursor-wait disabled:opacity-60`}>
+      {pending ? (
+        <span className="inline-flex items-center gap-2">
+          <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          Opening Paystack…
+        </span>
+      ) : label}
+    </button>
   );
 }
